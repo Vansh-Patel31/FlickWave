@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.flick.flickwave.core.designsystem.backdrop.backdrops.layerBackdrop
+import com.flick.flickwave.core.designsystem.backdrop.backdrops.rememberLayerBackdrop
+import com.flick.flickwave.core.designsystem.components.LocalAppBackdrop
 import com.flick.flickwave.core.designsystem.components.rememberFlickHazeState
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import com.flick.flickwave.core.model.AudioFxState
@@ -158,15 +162,22 @@ fun FlickWaveShellScreen(
         }
     }
 
+    val appBackdrop = rememberLayerBackdrop {
+        drawRect(FlickColors.Obsidian)
+        drawContent()
+    }
+
+    CompositionLocalProvider(LocalAppBackdrop provides appBackdrop) {
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(FlickColors.Obsidian),
     ) {
-        // Blurred source layer behind floating glass chrome
+        // Blurred & refracted source layer behind floating glass chrome
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .layerBackdrop(appBackdrop)
                 .hazeSource(state = hazeState)
                 .statusBarsPadding(),
         ) {
@@ -393,5 +404,6 @@ fun FlickWaveShellScreen(
             },
             onDismiss = { showSleepTimerSheet = false },
         )
+    }
     }
 }

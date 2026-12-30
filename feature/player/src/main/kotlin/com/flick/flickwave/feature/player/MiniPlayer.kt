@@ -43,7 +43,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.flick.flickwave.core.designsystem.components.ArtworkThumb
-import com.flick.flickwave.core.designsystem.components.GlassSurface
+import com.flick.flickwave.core.designsystem.components.LocalAppBackdrop
+import com.flick.flickwave.core.designsystem.components.flickGlass
+import com.flick.flickwave.core.designsystem.components.isGlassSupported
+import com.flick.flickwave.core.designsystem.components.liquidGlass
 import com.flick.flickwave.core.designsystem.components.springPress
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import com.flick.flickwave.core.model.PlaybackState
@@ -51,9 +54,9 @@ import dev.chrisbanes.haze.HazeState
 import kotlin.math.roundToInt
 
 /**
- * Sleek Floating Liquid Glass Mini-Player inspired by BitChord's lightweight frosted chrome:
- * - True translucent Haze glass (blur 28dp+, low tint alpha ~0.42f)
- * - Clean minimal white Play/Pause & Next controls (no loud red circle block)
+ * Sleek Floating Liquid Glass Mini-Player powered by BitChord's AGSL LiquidGlass engine:
+ * - Real RuntimeShader lens refraction + chromatic aberration on Android 13+ (Haze fallback below)
+ * - Clean minimal white Play/Pause & Next controls
  * - Inset rounded hairline crimson progress bar clipped cleanly inside pill bounds
  * - Horizontal swipe-to-skip & tap to expand Now Playing
  */
@@ -84,12 +87,28 @@ fun FloatingGlassMiniPlayer(
     )
 
     val shape = RoundedCornerShape(50)
+    val useRealGlass = isGlassSupported() && LocalAppBackdrop.current != null
 
-    GlassSurface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = 19.dp)
             .offset { IntOffset(animatedOffsetX.roundToInt(), 0) }
+            .then(
+                if (useRealGlass) {
+                    Modifier.liquidGlass(shape = shape)
+                } else {
+                    Modifier.flickGlass(
+                        hazeState = hazeState,
+                        shape = shape,
+                        blurRadius = blurRadius.coerceAtLeast(24.dp),
+                        tintAlpha = 0.42f,
+                        baseColor = Color(0xFF141418),
+                        elevation = 12.dp,
+                    )
+                },
+            )
+            .clip(shape)
             .pointerInput(song.id) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
@@ -106,12 +125,6 @@ fun FloatingGlassMiniPlayer(
                 )
             }
             .clickable(onClick = onExpand),
-        hazeState = hazeState,
-        shape = shape,
-        blurRadius = blurRadius.coerceAtLeast(24.dp),
-        tintAlpha = 0.42f,
-        baseColor = Color(0xFF141418),
-        elevation = 12.dp,
     ) {
         Column(modifier = Modifier.fillMaxWidth().clip(shape)) {
             Row(
