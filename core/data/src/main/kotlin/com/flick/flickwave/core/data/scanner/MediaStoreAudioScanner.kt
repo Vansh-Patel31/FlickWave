@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import com.flick.flickwave.core.model.Folder
 import com.flick.flickwave.core.model.Song
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -22,11 +23,18 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class MediaScanResult(
+    val songs: List<Song>,
+    val allFolders: List<Folder>,
+)
+
 /**
- * Queries Android MediaStore for local music files.
- * - Supported formats: MP3, FLAC, WAV, AAC, M4A, OGG, OPUS
- * - Automatically ignores short audio clips / notification sounds (< 15 seconds)
- * - Uses defensive column lookups and deduplicates by ID to avoid OEM MediaStore crashes.
+ * OnePlus-style Smart Audio Scanner for Android MediaStore.
+ * - Strictly requires IS_MUSIC != 0 and rejects ringtones, alarms, notifications & podcasts
+ * - Configurable minimum track duration (default 30s)
+ * - Default blacklist for call recordings, voice notes, WhatsApp/Telegram audio & system folders
+ * - Non-aggressive filename & minimum-size (<100 KB) heuristics for obvious non-music clips
+ * - Preserves full Phase 2 safety guards (getColumnIndex, isNull, deduplication, runCatching observer)
  */
 @Singleton
 class MediaStoreAudioScanner @Inject constructor(
@@ -34,7 +42,11 @@ class MediaStoreAudioScanner @Inject constructor(
 ) {
     private val contentResolver: ContentResolver = context.contentResolver
 
-    suspend fun scanSongs(excludedFolders: Set<String> = emptySet()): List<Song> = withContext(Dispatchers.IO) {
+    suspend fun scanSongs(
+        excludedFolders: Set<String> = emptySet(),
+        minDurationMs: Long = DEFAULT_MIN_DURATION_MS,
+        filterCallRecordings: Boolean = true,
+    ): MediaScanResult = withContext(Dispatchers.IO) {
         val collection: Uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         } else {
@@ -56,21 +68,28 @@ class MediaStoreAudioScanner @Inject constructor(
             add(MediaStore.Audio.Media.DISPLAY_NAME)
             add(MediaStore.Audio.Media.DATE_ADDED)
             add(MediaStore.Audio.Media.DATE_MODIFIED)
+            add(MediaStore.Audio.Media.IS_MUSIC)
+            add(MediaStore.Audio.Media.IS_RINGTONE)
+            add(MediaStore.Audio.Media.IS_ALARM)
+            add(MediaStore.Audio.Media.IS_NOTIFICATION)
+            add(MediaStore.Audio.Media.IS_PODCAST)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 add(MediaStore.Audio.Media.RELATIVE_PATH)
-            } else {
-                @Suppress("DEPRECATION")
-                add(MediaStore.Audio.Media.DATA)
             }
+            @Suppress("DEPRECATION")
+            add(MediaStore.Audio.Media.DATA)
         }.toTypedArray()
 
+        val safeMinDuration = minDurationMs.coerceAtLeast(0L)
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
-        val selectionArgs = arrayOf(MIN_DURATION_MS.toString())
+        val selectionArgs = arrayOf(safeMinDuration.toString())
         val sortOrder = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
 
         val results = mutableListOf<Song>()
+        val folderAccum = linkedMapOf<String, MutableList<String>>()
+        val folderNames = mutableMapOf<String, String>()
         val seenIds = HashSet<Long>()
-        val normalizedExcluded = excludedFolders.map { normalizeFolderPath(it) }.toSet()
+        val normalizedExcluded = excludedFolders.map { normalizeFolderPath(it).lowercase(Locale.ROOT) }.toSet()
 
         contentResolver.query(
             collection,
@@ -80,7 +99,7 @@ class MediaStoreAudioScanner @Inject constructor(
             sortOrder,
         )?.use { cursor ->
             val idCol = cursor.getColumnIndex(MediaStore.Audio.Media._ID)
-            if (idCol < 0) return@withContext emptyList()
+            if (idCol < 0) return@withContext MediaScanResult(emptyList(), emptyList())
 
             val titleCol = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE)
             val artistCol = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST)
@@ -95,43 +114,76 @@ class MediaStoreAudioScanner @Inject constructor(
             val displayNameCol = cursor.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
             val dateAddedCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
             val dateModifiedCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_MODIFIED)
-            val folderCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val isMusicCol = cursor.getColumnIndex(MediaStore.Audio.Media.IS_MUSIC)
+            val isRingtoneCol = cursor.getColumnIndex(MediaStore.Audio.Media.IS_RINGTONE)
+            val isAlarmCol = cursor.getColumnIndex(MediaStore.Audio.Media.IS_ALARM)
+            val isNotificationCol = cursor.getColumnIndex(MediaStore.Audio.Media.IS_NOTIFICATION)
+            val isPodcastCol = cursor.getColumnIndex(MediaStore.Audio.Media.IS_PODCAST)
+            val relPathCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
             } else {
-                @Suppress("DEPRECATION")
-                cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
+                -1
             }
+            @Suppress("DEPRECATION")
+            val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
 
             while (cursor.moveToNext()) {
                 val id = cursor.safeLong(idCol)
                 if (id <= 0L || !seenIds.add(id)) continue
 
+                // 1. Strict MediaStore non-music flag exclusion
+                if (isMusicCol >= 0 && cursor.safeInt(isMusicCol) == 0) continue
+                if (isRingtoneCol >= 0 && cursor.safeInt(isRingtoneCol) != 0) continue
+                if (isAlarmCol >= 0 && cursor.safeInt(isAlarmCol) != 0) continue
+                if (isNotificationCol >= 0 && cursor.safeInt(isNotificationCol) != 0) continue
+                if (isPodcastCol >= 0 && cursor.safeInt(isPodcastCol) != 0) continue
+
                 val mimeType = cursor.safeString(mimeCol).lowercase(Locale.ROOT)
                 val displayName = cursor.safeString(displayNameCol)
                 val extension = displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
-
                 val formatLabel = resolveSupportedFormat(mimeType, extension) ?: continue
 
-                val rawPath = cursor.safeString(folderCol)
-                val folderPath = normalizeFolderPath(
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        rawPath
-                    } else {
-                        runCatching { File(rawPath).parent.orEmpty() }.getOrDefault("")
-                    },
-                )
-                if (folderPath in normalizedExcluded) continue
+                val relPath = cursor.safeString(relPathCol)
+                val dataPath = cursor.safeString(dataCol)
+                val rawParent = when {
+                    relPath.isNotBlank() -> relPath
+                    dataPath.isNotBlank() -> runCatching { File(dataPath).parent.orEmpty() }.getOrDefault("")
+                    else -> ""
+                }
+                val folderPath = normalizeFolderPath(rawParent)
+                val folderName = folderPath.trimEnd('/').substringAfterLast('/').ifEmpty { "Internal Storage" }
+                val combinedPathLower = "${relPath.replace('\\', '/')}/${dataPath.replace('\\', '/')}".lowercase(Locale.ROOT)
+
+                // 2. Smart folder blacklist & filename/size heuristics
+                if (filterCallRecordings) {
+                    if (isBlacklistedPath(combinedPathLower)) continue
+
+                    val sizeBytes = cursor.safeLong(sizeCol)
+                    if (sizeBytes in 1L until MIN_MUSIC_SIZE_BYTES) continue
+
+                    val fileBaseName = displayName.substringBeforeLast('.').trim()
+                    if (isCallOrVoiceFilename(fileBaseName)) continue
+                }
 
                 val albumId = cursor.safeLong(albumIdCol)
-                val contentUri = ContentUris.withAppendedId(
-                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                    id,
-                )
                 val albumArtUri = if (albumId > 0L) {
                     ContentUris.withAppendedId(ALBUM_ART_BASE_URI, albumId).toString()
                 } else {
                     ""
                 }
+
+                // Track every valid music folder (even if user-excluded) so users can unhide later
+                val folderKey = folderPath.lowercase(Locale.ROOT)
+                folderNames.putIfAbsent(folderKey, folderName)
+                folderAccum.getOrPut(folderKey) { mutableListOf() }.add(albumArtUri)
+
+                // 3. Respect user-excluded folders
+                if (folderKey in normalizedExcluded) continue
+
+                val contentUri = ContentUris.withAppendedId(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    id,
+                )
 
                 val rawTitle = cursor.safeString(titleCol).trim()
                 val title = rawTitle.ifEmpty {
@@ -167,7 +219,7 @@ class MediaStoreAudioScanner @Inject constructor(
                         mimeType = mimeType,
                         formatLabel = formatLabel,
                         folderPath = folderPath,
-                        folderName = folderPath.trimEnd('/').substringAfterLast('/').ifEmpty { "Internal Storage" },
+                        folderName = folderName,
                         dateAddedSec = cursor.safeLong(dateAddedCol),
                         dateModifiedSec = cursor.safeLong(dateModifiedCol),
                     ),
@@ -175,7 +227,20 @@ class MediaStoreAudioScanner @Inject constructor(
             }
         }
 
-        results
+        val allFolders = folderAccum.map { (pathLower, arts) ->
+            val originalPath = results.firstOrNull { it.folderPath.lowercase(Locale.ROOT) == pathLower }?.folderPath
+                ?: excludedFolders.firstOrNull { normalizeFolderPath(it).lowercase(Locale.ROOT) == pathLower }
+                    ?.let(::normalizeFolderPath)
+                ?: pathLower
+            Folder(
+                path = originalPath,
+                name = folderNames[pathLower].orEmpty().ifEmpty { "Internal Storage" },
+                songCount = arts.size,
+                artUri = arts.firstOrNull { it.isNotBlank() }.orEmpty(),
+            )
+        }.sortedBy { it.name.lowercase(Locale.ROOT) }
+
+        MediaScanResult(songs = results, allFolders = allFolders)
     }
 
     /**
@@ -204,6 +269,15 @@ class MediaStoreAudioScanner @Inject constructor(
         }
     }
 
+    private fun isBlacklistedPath(lowerPath: String): Boolean =
+        DEFAULT_BLACKLISTED_PATHS.any { blocked -> lowerPath.contains(blocked) }
+
+    private fun isCallOrVoiceFilename(baseName: String): Boolean {
+        val candidate = baseName.trim()
+        if (candidate.isEmpty()) return false
+        return NON_MUSIC_FILENAME_REGEXES.any { regex -> regex.matches(candidate) }
+    }
+
     private fun Cursor.safeString(columnIndex: Int): String =
         if (columnIndex >= 0 && !isNull(columnIndex)) getString(columnIndex).orEmpty() else ""
 
@@ -213,18 +287,58 @@ class MediaStoreAudioScanner @Inject constructor(
     private fun Cursor.safeInt(columnIndex: Int): Int =
         if (columnIndex >= 0 && !isNull(columnIndex)) getInt(columnIndex) else 0
 
-    private fun resolveSupportedFormat(mimeType: String, extension: String): String? {
-        return EXTENSION_FORMAT_MAP[extension] ?: MIME_FORMAT_MAP[mimeType]
-    }
+    private fun resolveSupportedFormat(mimeType: String, extension: String): String? =
+        EXTENSION_FORMAT_MAP[extension] ?: MIME_FORMAT_MAP[mimeType]
 
     private fun normalizeFolderPath(raw: String): String {
         val normalized = raw.replace('\\', '/').trim()
+        if (normalized.isEmpty()) return "Internal Storage/"
         return if (normalized.endsWith("/")) normalized else "$normalized/"
     }
 
     companion object {
-        const val MIN_DURATION_MS = 15_000L
+        const val DEFAULT_MIN_DURATION_MS = 30_000L
+        private const val MIN_MUSIC_SIZE_BYTES = 102_400L // 100 KB
         private val ALBUM_ART_BASE_URI: Uri = Uri.parse("content://media/external/audio/albumart")
+
+        // Case-insensitive path substrings matching OnePlus-style clean music filtering
+        private val DEFAULT_BLACKLISTED_PATHS = listOf(
+            // Call & Voice Recordings
+            "call recordings",
+            "call_rec",
+            "callrecording",
+            "callrecord",
+            "call rec",
+            "sound_recorder",
+            "voice recorder",
+            "voicerecord",
+            "standard recordings",
+            "phone_record",
+            "recordings/call",
+            "recordings/voice",
+            "record/call",
+            "audio/call",
+            // Messaging & Voice Notes
+            "whatsapp voice notes",
+            "whatsapp audio",
+            "whatsapp/media",
+            "telegram audio",
+            "voice notes",
+            // System / Non-Music
+            "ringtones",
+            "notifications",
+            "alarms",
+            "system/media",
+            "android/data",
+            "android/media",
+        )
+
+        private val NON_MUSIC_FILENAME_REGEXES = listOf(
+            Regex("^call[_@\\-\\s].*", RegexOption.IGNORE_CASE),
+            Regex("^rec[_\\-]\\d{6,}.*", RegexOption.IGNORE_CASE),
+            Regex("^ptt-\\d{8}-.*", RegexOption.IGNORE_CASE),
+            Regex("^aud-\\d{8}-.*", RegexOption.IGNORE_CASE),
+        )
 
         private val EXTENSION_FORMAT_MAP = mapOf(
             "mp3" to "MP3",

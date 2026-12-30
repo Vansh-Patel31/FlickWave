@@ -8,10 +8,8 @@
 
 - **Package Name / Application ID:** `com.flick.flickwave`
 - **License:** GNU GPL v3.0 (required for UI/design-pattern copyleft compliance with upstream BitChord)
-- **Upstream UI Reference:** [kushagrasinghx/BitChord](https://github.com/kushagrasinghx/BitChord) (GPL-3.0)
-  - Studied for Liquid Glass / Compose Haze frosted bars, `GLASS_EDGE_WIDTH` (`0.5.dp`) hairline rims, `PILL_INSET` (`4.dp`) floating bottom nav geometry, swipeable floating mini-player, Palette-driven ambient Now Playing backdrop, and refined display/metadata typography tracking.
-  - **Strict Scope Boundary:** Zero YouTube Music scraping, zero InnerTube streaming, zero third-party logins, zero telemetry, zero paid APIs.
-  - **Proprietary Assets Excluded:** Apple SF Pro fonts are NOT copied; FlickWave uses clean open system typography.
+- **UI Direction (Updated in Phase 3):** **Original FlickWave Pure Liquid Glass UI** — designed from scratch for everyday offline listeners. Does **NOT** clone BitChord's or Apple Music's layouts/navigation structure. Uses `dev.chrisbanes.haze:haze:1.6.10` frosted/liquid glass surfaces (floating 4-tab bottom nav pill, floating mini-player, glass search bar, modal sheets, specular rim highlights) with Android 8–11 translucent fallback.
+- **Original Inspiration Note:** Phase 1 initially reviewed [kushagrasinghx/BitChord](https://github.com/kushagrasinghx/BitChord) (GPL-3.0) for Haze blur mechanics; FlickWave stays GNU GPL v3.0 with **zero** YouTube Music scraping, **zero** InnerTube streaming, **zero** third-party logins, **zero** telemetry, **zero** paid APIs, and **zero** proprietary Apple fonts.
 - **Color Constraint:** Strictly **NO purple, violet, or neon-magenta** anywhere in the default theme, fallback gradients, splash screen, or app icon.
   - Deep Obsidian Background: `#0A0A0C` (Icon matte: `#0B0B0D`)
   - Elevated Surface: `#121216`
@@ -96,7 +94,7 @@ graph TD
 - **Core SplashScreen:** `1.2.0`
 - **Coil 3:** `3.0.4`
 - **Palette KTX:** `1.0.0` (upgradeable to `1.1.0`)
-- **Haze:** `1.3.1` (scheduled for Phase 3 glass UI; latest `2.x` can be evaluated in Phase 3)
+- **Haze:** `1.6.10` (Compose Haze frosted/liquid glass kit — avoids Compose 1.12/1.13 upgrades)
 - **Media3:** `1.10.2` (Phase 2 — avoids upstream Media3 `1.11.x` `#3563` empty-package media-button crash)
 - **Ktor:** `3.5.2` (Phase 4)
 - **Glance:** `1.2.0` (Phase 5)
@@ -116,14 +114,19 @@ graph TD
 
 ---
 
-## 5. MediaStore Audio Scanner Contract
+## 5. MediaStore Smart Audio Scanner Contract (OnePlus-Style Clean Library)
 
-- **Source URI:** `MediaStore.Audio.Media.EXTERNAL_CONTENT_URI`
-- **Selection:** `IS_MUSIC != 0 AND DURATION >= 15000` (excludes ringtones, alerts, and short clips under 15 seconds)
-- **Supported Formats:** `MP3`, `FLAC`, `WAV`, `AAC`, `M4A`, `OGG`, `OPUS` (checked via MIME type AND file extension fallback for OEM MediaStore quirks)
-- **Folder Extraction:** Uses `RELATIVE_PATH` on Android 10+ (API 29+) and parent directory of `DATA` on Android 8–9 (API 26–28)
-- **Album Art URI:** `content://media/external/audio/albumart/<albumId>`
-- **Reactive Updates:** `ContentObserver` helper registered while app observes local media changes
+- **Source URI:** `MediaStore.Audio.Media.EXTERNAL_CONTENT_URI` (`VOLUME_EXTERNAL` on API 29+)
+- **Strict MediaStore Flags:** Requires `IS_MUSIC != 0` and explicitly rejects `IS_RINGTONE != 0`, `IS_ALARM != 0`, `IS_NOTIFICATION != 0`, and `IS_PODCAST != 0`.
+- **Configurable Duration Filter:** Default **`30_000L` (30s)**; persisted via `minTrackDurationSec` (`0` / `15` / `30` / `60`) in `UserPreferencesRepository`.
+- **Supported Formats:** `MP3`, `FLAC`, `WAV`, `AAC`, `M4A`, `OGG`, `OPUS` (checked via MIME type AND file extension fallback).
+- **Default Smart Folder Blacklist** (case-insensitive on `RELATIVE_PATH` + `DATA`, toggled via `filterCallRecordings = true`):
+  - Call/Voice Recordings: `call recordings`, `call_rec`, `callrecording`, `callrecord`, `call rec`, `sound_recorder`, `voice recorder`, `voicerecord`, `standard recordings`, `phone_record`, `recordings/call`, `recordings/voice`, `record/call`, `audio/call`
+  - Messaging/Voice Notes: `whatsapp voice notes`, `whatsapp audio`, `whatsapp/media`, `telegram audio`, `voice notes`
+  - System/Non-Music: `ringtones`, `notifications`, `alarms`, `system/media`, `android/data`, `android/media`
+- **Filename & Size Heuristics:** Rejects `< 100 KB` files (when `size > 0`) and obvious patterns (`^call[_@\-\s].*`, `^rec[_\-]\d{6,}.*`, `^ptt-\d{8}-.*`, `^aud-\d{8}-.*`).
+- **User Excluded Folders:** Persisted in `excludedFolders`; visible in `Library > Folders` & `Settings` for instant hide/unhide.
+- **Safety Guards:** Defensive `getColumnIndex`/`isNull` helpers, duplicate ID filtering, `File.parent` guard, `runCatching` `ContentObserver` registration/unregistration.
 
 ---
 
@@ -150,6 +153,6 @@ graph TD
 
 - [x] **Phase 1: Foundation, Logo & Local Music Engine** — *Completed (`.\gradlew.bat assembleDebug` passed with 0 errors)*
 - [x] **Phase 2: Jetpack Media3 Playback Engine & AudioFX DSP** — *Completed + Static Crash Audit fixes applied (`compose-bom:2026.06.01`, `media3:1.10.2`, defensive MediaStore/ContentObserver/DataStore, lazy MusicController connect, debug-only `CrashReporter`)*
-- [ ] **Phase 3: BitChord-Style Liquid Glass UI & Library** — *Pending approval*
+- [x] **Phase 3: Original FlickWave Pure Glass UI + Smart Audio Filtering** — *Completed (`.\gradlew.bat assembleDebug` passed with 0 errors)*
 - [ ] **Phase 4: Live Synced Lyrics (LRCLIB) & Offline "FlickWave Wrapped"** — *Pending*
 - [ ] **Phase 5: Pro Open-Source Polish & GitHub CI/CD** — *Pending*

@@ -2,16 +2,25 @@ package com.flick.flickwave
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.flick.flickwave.core.data.prefs.UserPreferences
+import com.flick.flickwave.core.data.prefs.UserPreferencesRepository
 import com.flick.flickwave.core.data.repository.LibraryRepository
 import com.flick.flickwave.core.media.AudioFxController
 import com.flick.flickwave.core.media.MusicController
+import com.flick.flickwave.core.model.Album
+import com.flick.flickwave.core.model.Artist
 import com.flick.flickwave.core.model.AudioFxState
+import com.flick.flickwave.core.model.Folder
+import com.flick.flickwave.core.model.LibrarySortOrder
 import com.flick.flickwave.core.model.PlaybackState
+import com.flick.flickwave.core.model.Playlist
 import com.flick.flickwave.core.model.ScanState
 import com.flick.flickwave.core.model.SleepTimerOption
 import com.flick.flickwave.core.model.Song
+import com.flick.flickwave.feature.library.LibraryUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,64 +31,125 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class FoundationUiState(
-    val scanState: ScanState = ScanState.Idle,
-    val songs: List<Song> = emptyList(),
-    val totalSongCount: Int = 0,
-    val albumCount: Int = 0,
-    val artistCount: Int = 0,
-    val folderCount: Int = 0,
-    val favoriteCount: Int = 0,
-    val searchQuery: String = "",
-)
-
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
+    private val preferencesRepository: UserPreferencesRepository,
     private val musicController: MusicController,
     private val audioFxController: AudioFxController,
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
+    private val sortOrder = MutableStateFlow(LibrarySortOrder.TITLE_ASC)
     private var initialScanTriggered = false
     private var observerStarted = false
 
     val playbackState: StateFlow<PlaybackState> = musicController.state
     val audioFxState: StateFlow<AudioFxState> = audioFxController.state
 
-    val uiState: StateFlow<FoundationUiState> = combine(
+    private val coreLibraryFlow = combine(
         libraryRepository.scanState,
         libraryRepository.observeSongs(),
+        libraryRepository.observeAllDiscoveredFolders(),
+        libraryRepository.observePlaylists(),
+        libraryRepository.observeRecentlyPlayed(limit = 12),
+    ) { scanState, songs, allFolders, playlists, recent ->
+        CoreBundle(scanState, songs, allFolders, playlists, recent)
+    }
+
+    val uiState: StateFlow<LibraryUiState> = combine(
+        coreLibraryFlow,
+        preferencesRepository.preferences.catch { emit(UserPreferences()) },
         searchQuery,
-    ) { scanState, allSongs, query ->
-        val filtered = if (query.isBlank()) {
-            allSongs
-        } else {
-            val q = query.trim().lowercase()
-            allSongs.filter { song ->
-                song.title.lowercase().contains(q) ||
-                    song.artist.lowercase().contains(q) ||
-                    song.album.lowercase().contains(q) ||
-                    song.formatLabel.lowercase().contains(q)
-            }
+        sortOrder,
+    ) { core, prefs, query, order ->
+        val sortedSongs = when (order) {
+            LibrarySortOrder.TITLE_ASC -> core.songs.sortedBy { it.title.lowercase() }
+            LibrarySortOrder.TITLE_DESC -> core.songs.sortedByDescending { it.title.lowercase() }
+            LibrarySortOrder.ARTIST_ASC -> core.songs.sortedBy { it.artist.lowercase() }
+            LibrarySortOrder.ALBUM_ASC -> core.songs.sortedBy { it.album.lowercase() }
+            LibrarySortOrder.DATE_ADDED_DESC -> core.songs.sortedByDescending { it.dateAddedSec }
+            LibrarySortOrder.DURATION_DESC -> core.songs.sortedByDescending { it.durationMs }
         }
 
-        FoundationUiState(
-            scanState = scanState,
-            songs = filtered,
-            totalSongCount = allSongs.size,
-            albumCount = allSongs.map { it.albumId }.distinct().size,
-            artistCount = allSongs.map { it.artist }.distinct().size,
-            folderCount = allSongs.map { it.folderPath }.distinct().size,
-            favoriteCount = allSongs.count { it.isFavorite },
+        val albumsById = core.songs.groupBy { it.albumId }
+        val albums = albumsById.map { (albumId, tracks) ->
+            val first = tracks.first()
+            Album(
+                id = albumId,
+                title = first.album,
+                artist = first.artist,
+                artUri = tracks.firstOrNull { it.albumArtUri.isNotBlank() }?.albumArtUri.orEmpty(),
+                songCount = tracks.size,
+                year = tracks.maxOfOrNull { it.year } ?: 0,
+            )
+        }.sortedBy { it.title.lowercase() }
+
+        val recentlyAddedAlbums = albumsById.map { (albumId, tracks) ->
+            val first = tracks.first()
+            val latestAdded = tracks.maxOfOrNull { it.dateAddedSec } ?: 0L
+            latestAdded to Album(
+                id = albumId,
+                title = first.album,
+                artist = first.artist,
+                artUri = tracks.firstOrNull { it.albumArtUri.isNotBlank() }?.albumArtUri.orEmpty(),
+                songCount = tracks.size,
+                year = tracks.maxOfOrNull { it.year } ?: 0,
+            )
+        }.sortedByDescending { it.first }
+            .take(10)
+            .map { it.second }
+
+        val artists = core.songs.groupBy { it.artist }.map { (artistName, tracks) ->
+            Artist(
+                id = tracks.first().artistId,
+                name = artistName,
+                albumCount = tracks.map { it.albumId }.distinct().size,
+                songCount = tracks.size,
+                artUri = tracks.firstOrNull { it.albumArtUri.isNotBlank() }?.albumArtUri.orEmpty(),
+            )
+        }.sortedBy { it.name.lowercase() }
+
+        val folders = core.songs.groupBy { it.folderPath }.map { (path, tracks) ->
+            val first = tracks.first()
+            Folder(
+                path = path,
+                name = first.folderName,
+                songCount = tracks.size,
+                artUri = tracks.firstOrNull { it.albumArtUri.isNotBlank() }?.albumArtUri.orEmpty(),
+            )
+        }.sortedBy { it.name.lowercase() }
+
+        LibraryUiState(
+            scanState = core.scanState,
+            songs = sortedSongs,
+            recentlyAddedAlbums = recentlyAddedAlbums,
+            recentlyPlayedSongs = core.recentlyPlayed,
+            albums = albums,
+            artists = artists,
+            folders = folders,
+            allDiscoveredFolders = core.allDiscoveredFolders,
+            playlists = core.playlists,
+            sortOrder = order,
             searchQuery = query,
+            minTrackDurationSec = prefs.minTrackDurationSec,
+            filterCallRecordings = prefs.filterCallRecordings,
+            excludedFolders = prefs.excludedFolders,
+            blurIntensity = prefs.blurIntensity,
+            gaplessPlayback = prefs.gaplessPlayback,
+            totalDurationMs = core.songs.sumOf { it.durationMs },
+            favoriteCount = core.songs.count { it.isFavorite },
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = FoundationUiState(),
-    )
+    }.catch { /* protect UI collector from unexpected upstream error */ }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = LibraryUiState(),
+        )
+
+    fun observePlaylistSongs(playlistId: Long): Flow<List<Song>> =
+        libraryRepository.observePlaylistSongs(playlistId)
 
     fun onPermissionGranted() {
         if (!initialScanTriggered) {
@@ -109,13 +179,15 @@ class MainViewModel @Inject constructor(
     }
 
     fun refreshLibrary() {
-        viewModelScope.launch {
-            libraryRepository.scanLibrary()
-        }
+        viewModelScope.launch { libraryRepository.scanLibrary() }
     }
 
     fun onSearchQueryChange(query: String) {
         searchQuery.value = query
+    }
+
+    fun onSelectSortOrder(order: LibrarySortOrder) {
+        sortOrder.value = order
     }
 
     fun toggleFavorite(songId: Long) {
@@ -129,10 +201,20 @@ class MainViewModel @Inject constructor(
         musicController.playQueue(songs, index)
     }
 
+    fun shufflePlay(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        musicController.playQueue(songs.shuffled(), 0)
+    }
+
+    fun playNext(song: Song) = musicController.addNext(song)
     fun playPause() = musicController.playPause()
     fun skipNext() = musicController.skipToNext()
     fun skipPrevious() = musicController.skipToPrevious()
     fun seekTo(positionMs: Long) = musicController.seekTo(positionMs)
+    fun toggleShuffle() = musicController.toggleShuffle()
+    fun cycleRepeatMode() = musicController.cycleRepeatMode()
+    fun jumpToQueueIndex(index: Int) = musicController.skipToIndex(index)
+    fun removeQueueIndex(index: Int) = musicController.removeQueueItem(index)
 
     fun setSleepTimer(option: SleepTimerOption) {
         when (option) {
@@ -148,4 +230,52 @@ class MainViewModel @Inject constructor(
     fun selectEqPreset(presetName: String) = audioFxController.selectPreset(presetName)
     fun setEqBandLevel(bandIndex: Int, levelMb: Short) = audioFxController.setBandLevel(bandIndex, levelMb)
     fun setBassBoost(strength: Int) = audioFxController.setBassBoostStrength(strength)
+
+    fun createPlaylist(name: String) {
+        viewModelScope.launch { libraryRepository.createPlaylist(name) }
+    }
+
+    fun renamePlaylist(playlistId: Long, newName: String) {
+        viewModelScope.launch { libraryRepository.renamePlaylist(playlistId, newName) }
+    }
+
+    fun deletePlaylist(playlistId: Long) {
+        viewModelScope.launch { libraryRepository.deletePlaylist(playlistId) }
+    }
+
+    fun addSongToPlaylist(playlistId: Long, songId: Long) {
+        viewModelScope.launch { libraryRepository.addSongToPlaylist(playlistId, songId) }
+    }
+
+    fun removeSongFromPlaylist(playlistId: Long, songId: Long) {
+        viewModelScope.launch { libraryRepository.removeSongFromPlaylist(playlistId, songId) }
+    }
+
+    fun toggleFolderExcluded(folderPath: String) {
+        viewModelScope.launch { libraryRepository.toggleExcludedFolder(folderPath) }
+    }
+
+    fun setMinTrackDurationSec(seconds: Int) {
+        viewModelScope.launch { libraryRepository.setMinTrackDurationSec(seconds) }
+    }
+
+    fun setFilterCallRecordings(enabled: Boolean) {
+        viewModelScope.launch { libraryRepository.setFilterCallRecordings(enabled) }
+    }
+
+    fun setBlurIntensity(intensity: Float) {
+        viewModelScope.launch { preferencesRepository.setBlurIntensity(intensity) }
+    }
+
+    fun setGaplessPlayback(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setGaplessPlayback(enabled) }
+    }
+
+    private data class CoreBundle(
+        val scanState: ScanState,
+        val songs: List<Song>,
+        val allDiscoveredFolders: List<Folder>,
+        val playlists: List<Playlist>,
+        val recentlyPlayed: List<Song>,
+    )
 }

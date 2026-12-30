@@ -179,6 +179,17 @@ interface PlayHistoryDao {
     )
     fun observeTopArtists(limit: Int = 5): Flow<List<TopArtistRow>>
 
+    @Query(
+        """
+        SELECT song_id
+        FROM play_history
+        GROUP BY song_id
+        ORDER BY MAX(played_at) DESC
+        LIMIT :limit
+        """,
+    )
+    fun observeRecentSongIds(limit: Int = 12): Flow<List<Long>>
+
     @Query("DELETE FROM play_history")
     suspend fun clearHistory()
 }

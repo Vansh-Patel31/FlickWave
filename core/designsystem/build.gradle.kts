@@ -33,4 +33,8 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    api(libs.haze)
+    implementation(libs.coil.compose)
+    implementation(libs.androidx.palette.ktx)
 }

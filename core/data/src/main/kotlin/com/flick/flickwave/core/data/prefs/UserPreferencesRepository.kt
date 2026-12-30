@@ -23,6 +23,8 @@ private val Context.flickWaveDataStore: DataStore<Preferences> by preferencesDat
 
 data class UserPreferences(
     val excludedFolders: Set<String> = emptySet(),
+    val minTrackDurationSec: Int = DEFAULT_MIN_DURATION_SEC,
+    val filterCallRecordings: Boolean = true,
     val glassyPlayerTheme: Boolean = true,
     val blurIntensity: Float = 0.75f,
     val gaplessPlayback: Boolean = true,
@@ -30,7 +32,11 @@ data class UserPreferences(
     val eqPresetName: String = "Flat",
     val eqBandLevelsMb: List<Short> = emptyList(),
     val bassBoostStrength: Int = 0,
-)
+) {
+    companion object {
+        const val DEFAULT_MIN_DURATION_SEC = 30
+    }
+}
 
 @Singleton
 class UserPreferencesRepository @Inject constructor(
@@ -38,6 +44,8 @@ class UserPreferencesRepository @Inject constructor(
 ) {
     private object Keys {
         val EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folders")
+        val MIN_TRACK_DURATION_SEC = intPreferencesKey("min_track_duration_sec")
+        val FILTER_CALL_RECORDINGS = booleanPreferencesKey("filter_call_recordings")
         val GLASSY_PLAYER_THEME = booleanPreferencesKey("glassy_player_theme")
         val BLUR_INTENSITY = floatPreferencesKey("blur_intensity")
         val GAPLESS_PLAYBACK = booleanPreferencesKey("gapless_playback")
@@ -56,26 +64,47 @@ class UserPreferencesRepository @Inject constructor(
             }
         }
         .map { prefs ->
-        val rawBands = prefs[Keys.EQ_BAND_LEVELS_MB].orEmpty()
-        val parsedBands = if (rawBands.isBlank()) {
-            emptyList()
-        } else {
-            rawBands.split(",").mapNotNull { it.trim().toShortOrNull() }
+            val rawBands = prefs[Keys.EQ_BAND_LEVELS_MB].orEmpty()
+            val parsedBands = if (rawBands.isBlank()) {
+                emptyList()
+            } else {
+                rawBands.split(",").mapNotNull { it.trim().toShortOrNull() }
+            }
+            UserPreferences(
+                excludedFolders = prefs[Keys.EXCLUDED_FOLDERS].orEmpty(),
+                minTrackDurationSec = prefs[Keys.MIN_TRACK_DURATION_SEC]
+                    ?: UserPreferences.DEFAULT_MIN_DURATION_SEC,
+                filterCallRecordings = prefs[Keys.FILTER_CALL_RECORDINGS] ?: true,
+                glassyPlayerTheme = prefs[Keys.GLASSY_PLAYER_THEME] ?: true,
+                blurIntensity = prefs[Keys.BLUR_INTENSITY] ?: 0.75f,
+                gaplessPlayback = prefs[Keys.GAPLESS_PLAYBACK] ?: true,
+                eqEnabled = prefs[Keys.EQ_ENABLED] ?: false,
+                eqPresetName = prefs[Keys.EQ_PRESET_NAME] ?: "Flat",
+                eqBandLevelsMb = parsedBands,
+                bassBoostStrength = prefs[Keys.BASS_BOOST_STRENGTH] ?: 0,
+            )
         }
-        UserPreferences(
-            excludedFolders = prefs[Keys.EXCLUDED_FOLDERS].orEmpty(),
-            glassyPlayerTheme = prefs[Keys.GLASSY_PLAYER_THEME] ?: true,
-            blurIntensity = prefs[Keys.BLUR_INTENSITY] ?: 0.75f,
-            gaplessPlayback = prefs[Keys.GAPLESS_PLAYBACK] ?: true,
-            eqEnabled = prefs[Keys.EQ_ENABLED] ?: false,
-            eqPresetName = prefs[Keys.EQ_PRESET_NAME] ?: "Flat",
-            eqBandLevelsMb = parsedBands,
-            bassBoostStrength = prefs[Keys.BASS_BOOST_STRENGTH] ?: 0,
-        )
-    }
 
     suspend fun setExcludedFolders(folders: Set<String>) {
         context.flickWaveDataStore.edit { it[Keys.EXCLUDED_FOLDERS] = folders }
+    }
+
+    suspend fun toggleExcludedFolder(folderPath: String) {
+        context.flickWaveDataStore.edit { prefs ->
+            val current = prefs[Keys.EXCLUDED_FOLDERS].orEmpty().toMutableSet()
+            if (!current.add(folderPath)) {
+                current.remove(folderPath)
+            }
+            prefs[Keys.EXCLUDED_FOLDERS] = current
+        }
+    }
+
+    suspend fun setMinTrackDurationSec(seconds: Int) {
+        context.flickWaveDataStore.edit { it[Keys.MIN_TRACK_DURATION_SEC] = seconds.coerceAtLeast(0) }
+    }
+
+    suspend fun setFilterCallRecordings(enabled: Boolean) {
+        context.flickWaveDataStore.edit { it[Keys.FILTER_CALL_RECORDINGS] = enabled }
     }
 
     suspend fun setGlassyPlayerTheme(enabled: Boolean) {

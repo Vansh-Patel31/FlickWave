@@ -1,6 +1,7 @@
 package com.flick.flickwave.core.data.repository
 
 import com.flick.flickwave.core.data.db.FavoriteDao
+import com.flick.flickwave.core.data.db.PlayHistoryDao
 import com.flick.flickwave.core.data.db.PlaylistDao
 import com.flick.flickwave.core.data.db.PlaylistEntity
 import com.flick.flickwave.core.data.prefs.UserPreferencesRepository
@@ -27,16 +28,22 @@ interface LibraryRepository {
     fun observeAlbums(): Flow<List<Album>>
     fun observeArtists(): Flow<List<Artist>>
     fun observeFolders(): Flow<List<Folder>>
+    fun observeAllDiscoveredFolders(): Flow<List<Folder>>
     fun observePlaylists(): Flow<List<Playlist>>
     fun observePlaylistSongs(playlistId: Long): Flow<List<Song>>
+    fun observeRecentlyPlayed(limit: Int = 10): Flow<List<Song>>
     fun observeAudioChanges(): Flow<Unit>
 
     suspend fun scanLibrary()
     suspend fun toggleFavorite(songId: Long): Boolean
     suspend fun createPlaylist(name: String, description: String = ""): Long
+    suspend fun renamePlaylist(playlistId: Long, newName: String)
     suspend fun deletePlaylist(playlistId: Long)
     suspend fun addSongToPlaylist(playlistId: Long, songId: Long)
     suspend fun removeSongFromPlaylist(playlistId: Long, songId: Long)
+    suspend fun toggleExcludedFolder(folderPath: String)
+    suspend fun setMinTrackDurationSec(seconds: Int)
+    suspend fun setFilterCallRecordings(enabled: Boolean)
 }
 
 @Singleton
@@ -44,10 +51,12 @@ class LocalLibraryRepository @Inject constructor(
     private val scanner: MediaStoreAudioScanner,
     private val favoriteDao: FavoriteDao,
     private val playlistDao: PlaylistDao,
+    private val playHistoryDao: PlayHistoryDao,
     private val preferencesRepository: UserPreferencesRepository,
 ) : LibraryRepository {
 
     private val rawSongs = MutableStateFlow<List<Song>>(emptyList())
+    private val discoveredFolders = MutableStateFlow<List<Folder>>(emptyList())
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
     override val scanState: StateFlow<ScanState> = _scanState.asStateFlow()
 
@@ -66,7 +75,7 @@ class LocalLibraryRepository @Inject constructor(
                         id = albumId,
                         title = first.album,
                         artist = first.artist,
-                        artUri = first.albumArtUri,
+                        artUri = tracks.firstOrNull { it.albumArtUri.isNotBlank() }?.albumArtUri.orEmpty(),
                         songCount = tracks.size,
                         year = tracks.maxOfOrNull { it.year } ?: 0,
                     )
@@ -83,7 +92,7 @@ class LocalLibraryRepository @Inject constructor(
                         name = artistName,
                         albumCount = tracks.map { it.albumId }.distinct().size,
                         songCount = tracks.size,
-                        artUri = tracks.first().albumArtUri,
+                        artUri = tracks.firstOrNull { it.albumArtUri.isNotBlank() }?.albumArtUri.orEmpty(),
                     )
                 }
                 .sortedBy { it.name.lowercase() }
@@ -98,11 +107,13 @@ class LocalLibraryRepository @Inject constructor(
                         path = path,
                         name = first.folderName,
                         songCount = tracks.size,
-                        artUri = first.albumArtUri,
+                        artUri = tracks.firstOrNull { it.albumArtUri.isNotBlank() }?.albumArtUri.orEmpty(),
                     )
                 }
                 .sortedBy { it.name.lowercase() }
         }
+
+    override fun observeAllDiscoveredFolders(): Flow<List<Folder>> = discoveredFolders.asStateFlow()
 
     override fun observePlaylists(): Flow<List<Playlist>> =
         playlistDao.observePlaylists().map { rows ->
@@ -125,17 +136,28 @@ class LocalLibraryRepository @Inject constructor(
             orderedIds.mapNotNull { byId[it] }
         }
 
+    override fun observeRecentlyPlayed(limit: Int): Flow<List<Song>> =
+        combine(observeSongs(), playHistoryDao.observeRecentSongIds(limit)) { songs, recentIds ->
+            val byId = songs.associateBy { it.id }
+            recentIds.mapNotNull { byId[it] }
+        }
+
     override fun observeAudioChanges(): Flow<Unit> = scanner.observeAudioChanges()
 
     override suspend fun scanLibrary() {
         _scanState.value = ScanState.Scanning
         runCatching {
-            val excluded = preferencesRepository.preferences.first().excludedFolders
-            scanner.scanSongs(excludedFolders = excluded)
-        }.onSuccess { scanned ->
-            rawSongs.value = scanned
+            val prefs = preferencesRepository.preferences.first()
+            scanner.scanSongs(
+                excludedFolders = prefs.excludedFolders,
+                minDurationMs = prefs.minTrackDurationSec.coerceAtLeast(0) * 1000L,
+                filterCallRecordings = prefs.filterCallRecordings,
+            )
+        }.onSuccess { result ->
+            rawSongs.value = result.songs
+            discoveredFolders.value = result.allFolders
             _scanState.value = ScanState.Ready(
-                songCount = scanned.size,
+                songCount = result.songs.size,
                 lastScannedAtMs = System.currentTimeMillis(),
             )
         }.onFailure { throwable ->
@@ -160,6 +182,16 @@ class LocalLibraryRepository @Inject constructor(
         )
     }
 
+    override suspend fun renamePlaylist(playlistId: Long, newName: String) {
+        val existing = playlistDao.getPlaylistById(playlistId) ?: return
+        playlistDao.updatePlaylist(
+            existing.copy(
+                name = newName.trim(),
+                updatedAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
     override suspend fun deletePlaylist(playlistId: Long) {
         playlistDao.deletePlaylist(playlistId)
     }
@@ -170,5 +202,20 @@ class LocalLibraryRepository @Inject constructor(
 
     override suspend fun removeSongFromPlaylist(playlistId: Long, songId: Long) {
         playlistDao.removeSongFromPlaylist(playlistId, songId)
+    }
+
+    override suspend fun toggleExcludedFolder(folderPath: String) {
+        preferencesRepository.toggleExcludedFolder(folderPath)
+        scanLibrary()
+    }
+
+    override suspend fun setMinTrackDurationSec(seconds: Int) {
+        preferencesRepository.setMinTrackDurationSec(seconds)
+        scanLibrary()
+    }
+
+    override suspend fun setFilterCallRecordings(enabled: Boolean) {
+        preferencesRepository.setFilterCallRecordings(enabled)
+        scanLibrary()
     }
 }

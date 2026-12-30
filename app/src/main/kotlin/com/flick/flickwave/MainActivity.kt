@@ -27,7 +27,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flick.flickwave.core.designsystem.theme.FlickWaveTheme
-import com.flick.flickwave.ui.LibraryFoundationScreen
+import com.flick.flickwave.ui.FlickWaveShellScreen
 import com.flick.flickwave.ui.PermissionOnboardingScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
@@ -110,23 +110,41 @@ class MainActivity : ComponentActivity() {
                     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
                     val audioFxState by viewModel.audioFxState.collectAsStateWithLifecycle()
 
-                    LibraryFoundationScreen(
-                        state = uiState,
+                    FlickWaveShellScreen(
+                        uiState = uiState,
                         playbackState = playbackState,
                         audioFxState = audioFxState,
-                        onSearchQueryChange = viewModel::onSearchQueryChange,
+                        observePlaylistSongs = viewModel::observePlaylistSongs,
                         onRefresh = viewModel::refreshLibrary,
+                        onSearchQueryChange = viewModel::onSearchQueryChange,
+                        onSelectSortOrder = viewModel::onSelectSortOrder,
                         onToggleFavorite = viewModel::toggleFavorite,
-                        onSongClick = { index -> viewModel.playSongFromList(uiState.songs, index) },
+                        onPlaySongList = viewModel::playSongFromList,
+                        onShuffleList = viewModel::shufflePlay,
+                        onPlayNext = viewModel::playNext,
                         onPlayPause = viewModel::playPause,
                         onSkipNext = viewModel::skipNext,
                         onSkipPrevious = viewModel::skipPrevious,
                         onSeekTo = viewModel::seekTo,
+                        onToggleShuffle = viewModel::toggleShuffle,
+                        onCycleRepeat = viewModel::cycleRepeatMode,
+                        onJumpToQueueIndex = viewModel::jumpToQueueIndex,
+                        onRemoveQueueIndex = viewModel::removeQueueIndex,
                         onSelectSleepTimer = viewModel::setSleepTimer,
                         onSetEqEnabled = viewModel::setEqEnabled,
                         onSelectEqPreset = viewModel::selectEqPreset,
                         onSetEqBandLevel = viewModel::setEqBandLevel,
                         onSetBassBoost = viewModel::setBassBoost,
+                        onCreatePlaylist = viewModel::createPlaylist,
+                        onRenamePlaylist = viewModel::renamePlaylist,
+                        onDeletePlaylist = viewModel::deletePlaylist,
+                        onAddSongToPlaylist = viewModel::addSongToPlaylist,
+                        onRemoveSongFromPlaylist = viewModel::removeSongFromPlaylist,
+                        onToggleFolderExcluded = viewModel::toggleFolderExcluded,
+                        onSelectMinDuration = viewModel::setMinTrackDurationSec,
+                        onToggleSmartFilter = viewModel::setFilterCallRecordings,
+                        onBlurIntensityChange = viewModel::setBlurIntensity,
+                        onToggleGapless = viewModel::setGaplessPlayback,
                     )
                 } else {
                     val showRationale = ActivityCompat.shouldShowRequestPermissionRationale(
