@@ -1,0 +1,60 @@
+# Built application files
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Gradle & Build outputs (root + all submodules)
+.gradle/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local configuration & SDK path
+local.properties
+
+# Kotlin compiler cache
+.kotlin/
+
+# Signing & Secrets
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+.env
+.env.*
+*.pem
+*.p12
+
+# Android Studio / IntelliJ IDEA
+*.iml
+.idea/
+misc.xml
+deploymentTargetDropDown.xml
+render.experimental.xml
+caches/
+
+# Profiling, captures, logs & native builds
+captures/
+.externalNativeBuild/
+.cxx/
+*.hprof
+*.log
+hs_err_pid*.log
+last_crash.txt
+
+# OS-specific files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Misc editor temp files
+*.swp
+*.swo
+*~
+.vscode/

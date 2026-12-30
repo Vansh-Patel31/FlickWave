@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Scaled inside 66x66 adaptive-icon safe zone centered at (54, 54) -->
+    <!-- Leading acoustic pulse bar (warm muted white) -->
+    <path
+        android:fillColor="#FFA8A8B2"
+        android:pathData="M31.8,43.0a2.7,2.7 0 0,1 2.7,2.7v16.6a2.7,2.7 0 0,1 -5.4,0v-16.6a2.7,2.7 0 0,1 2.7,-2.7z" />
+
+    <!-- Primary vertical 'F' spine (crisp warm white) -->
+    <path
+        android:fillColor="#FFF5F5F7"
+        android:pathData="M42.7,29.0a3.3,3.3 0 0,1 3.3,3.3v43.4a3.3,3.3 0 0,1 -6.6,0v-43.4a3.3,3.3 0 0,1 3.3,-3.3z" />
+
+    <!-- Top horizontal crimson soundwave bar -->
+    <path
+        android:fillColor="#FFE50914"
+        android:pathData="M56.1,29.0h18.1a5.1,5.1 0 0,1 0,10.2h-18.1a5.1,5.1 0 0,1 0,-10.2z" />
+
+    <!-- Middle horizontal crimson soundwave bar -->
+    <path
+        android:fillColor="#FFE50914"
+        android:pathData="M56.1,48.0h9.7a5.1,5.1 0 0,1 0,10.2h-9.7a5.1,5.1 0 0,1 0,-10.2z" />
+
+    <!-- Trailing crimson soundwave accent bar -->
+    <path
+        android:fillColor="#FFC80812"
+        android:pathData="M76.8,48.0a2.4,2.4 0 0,1 2.4,2.4v5.4a2.4,2.4 0 0,1 -4.8,0v-5.4a2.4,2.4 0 0,1 2.4,-2.4z" />
+
+    <!-- Lower echo dot (warm white) -->
+    <path
+        android:fillColor="#FFE6E6EC"
+        android:pathData="M55.8,67.0a4.6,4.6 0 1,1 -0.01,0z" />
+
+</vector>

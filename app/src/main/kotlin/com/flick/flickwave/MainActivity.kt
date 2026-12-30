@@ -1,0 +1,154 @@
+package com.flick.flickwave
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.flick.flickwave.core.designsystem.theme.FlickWaveTheme
+import com.flick.flickwave.ui.LibraryFoundationScreen
+import com.flick.flickwave.ui.PermissionOnboardingScreen
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.delay
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: MainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        val audioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+        setContent {
+            FlickWaveTheme {
+                var hasPermission by remember {
+                    mutableStateOf(
+                        ContextCompat.checkSelfPermission(this, audioPermission) ==
+                            PackageManager.PERMISSION_GRANTED,
+                    )
+                }
+                var requestedOnce by remember { mutableStateOf(false) }
+                var requestedNotifOnce by remember { mutableStateOf(false) }
+
+                val notifLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission(),
+                ) { /* Optional for lock-screen media controls notification */ }
+
+                val permissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission(),
+                ) { granted ->
+                    requestedOnce = true
+                    hasPermission = granted
+                }
+
+                // Re-check permission when returning from App Settings
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                this@MainActivity,
+                                audioPermission,
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (granted != hasPermission) {
+                                hasPermission = granted
+                            }
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+
+                LaunchedEffect(hasPermission) {
+                    if (hasPermission) {
+                        viewModel.onPermissionGranted()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !requestedNotifOnce) {
+                            delay(500L)
+                            val notifGranted = ContextCompat.checkSelfPermission(
+                                this@MainActivity,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (!notifGranted) {
+                                requestedNotifOnce = true
+                                runCatching { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                            }
+                        }
+                    }
+                }
+
+                if (hasPermission) {
+                    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                    val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
+                    val audioFxState by viewModel.audioFxState.collectAsStateWithLifecycle()
+
+                    LibraryFoundationScreen(
+                        state = uiState,
+                        playbackState = playbackState,
+                        audioFxState = audioFxState,
+                        onSearchQueryChange = viewModel::onSearchQueryChange,
+                        onRefresh = viewModel::refreshLibrary,
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onSongClick = { index -> viewModel.playSongFromList(uiState.songs, index) },
+                        onPlayPause = viewModel::playPause,
+                        onSkipNext = viewModel::skipNext,
+                        onSkipPrevious = viewModel::skipPrevious,
+                        onSeekTo = viewModel::seekTo,
+                        onSelectSleepTimer = viewModel::setSleepTimer,
+                        onSetEqEnabled = viewModel::setEqEnabled,
+                        onSelectEqPreset = viewModel::selectEqPreset,
+                        onSetEqBandLevel = viewModel::setEqBandLevel,
+                        onSetBassBoost = viewModel::setBassBoost,
+                    )
+                } else {
+                    val showRationale = ActivityCompat.shouldShowRequestPermissionRationale(
+                        this,
+                        audioPermission,
+                    )
+                    val isPermanentlyDenied = requestedOnce && !showRationale
+
+                    PermissionOnboardingScreen(
+                        showRationale = showRationale,
+                        isPermanentlyDenied = isPermanentlyDenied,
+                        onRequestPermission = { permissionLauncher.launch(audioPermission) },
+                        onOpenSettings = {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", packageName, null),
+                            )
+                            startActivity(intent)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
