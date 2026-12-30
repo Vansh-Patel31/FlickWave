@@ -144,10 +144,10 @@ fun HomeTab(
                 GlassPill(
                     modifier = Modifier
                         .weight(1f)
-                        .height(54.dp)
+                        .height(48.dp)
                         .springPress(pressedScale = 0.95f),
                     baseColor = FlickColors.Crimson,
-                    tintAlpha = 0.86f,
+                    tintAlpha = 0.68f,
                     onClick = onShuffleAll,
                 ) {
                     Row(
@@ -171,9 +171,9 @@ fun HomeTab(
 
                 if (state.favoriteCount > 0) {
                     GlassPill(
-                        modifier = Modifier.height(54.dp),
-                        baseColor = FlickColors.CardSurface,
-                        tintAlpha = 0.72f,
+                        modifier = Modifier.height(48.dp),
+                        baseColor = Color(0xFF18181E),
+                        tintAlpha = 0.52f,
                         onClick = onOpenFavorites,
                     ) {
                         Row(

@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -30,13 +32,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import com.flick.flickwave.core.designsystem.components.FlickWaveBrandMark
 import com.flick.flickwave.core.designsystem.components.GlassCard
 import com.flick.flickwave.core.designsystem.components.GlassPill
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsTab(
     state: LibraryUiState,
@@ -176,11 +183,26 @@ fun SettingsTab(
                             value = state.blurIntensity,
                             onValueChange = onBlurIntensityChange,
                             valueRange = 0f..1f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = FlickColors.TextPrimary,
-                                activeTrackColor = FlickColors.CrimsonBright,
-                                inactiveTrackColor = FlickColors.SubtleDivider,
-                            ),
+                            thumb = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(FlickColors.TextPrimary),
+                                )
+                            },
+                            track = { sliderState ->
+                                SliderDefaults.Track(
+                                    sliderState = sliderState,
+                                    modifier = Modifier.height(4.dp),
+                                    colors = SliderDefaults.colors(
+                                        activeTrackColor = FlickColors.CrimsonBright,
+                                        inactiveTrackColor = Color.White.copy(alpha = 0.16f),
+                                    ),
+                                    thumbTrackGapSize = 0.dp,
+                                    drawStopIndicator = null,
+                                )
+                            },
                         )
                     }
 
@@ -252,7 +274,7 @@ fun SettingsTab(
                         Column {
                             Text("FlickWave v2.6", style = MaterialTheme.typography.titleLarge, color = FlickColors.TextPrimary)
                             Text(
-                                "By Vansh Patel (@Vansh-Patel31) · GNU GPL v3.0",
+                                "By Vansh Patel (@Vansh-Patel31)",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = FlickColors.CrimsonBright,
                             )
@@ -296,11 +318,6 @@ fun SettingsTab(
                         "100% offline-first. Internet is used solely for optional keyless LRCLIB lyrics. Zero ads, zero tracking, zero accounts.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = FlickColors.TextSecondary,
-                    )
-                    Text(
-                        "Liquid Glass blur inspiration: BitChord (github.com/kushagrasinghx/BitChord). Synced lyrics powered by LRCLIB (lrclib.net).",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = FlickColors.TextTertiary,
                     )
                 }
             }

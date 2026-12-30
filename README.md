@@ -12,6 +12,7 @@
 [![Media3](https://img.shields.io/badge/Media3-1.10.2-121216?style=flat-square)](https://developer.android.com/media/media3)
 [![API](https://img.shields.io/badge/API-26%2B-E50914?style=flat-square)](https://android.com)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-121216?style=flat-square)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/Vansh-Patel31/FlickWave/android-ci.yml?style=flat-square&label=CI)](https://github.com/Vansh-Patel31/FlickWave/actions)
 
 </div>
 
@@ -21,7 +22,7 @@
 
 FlickWave is built for everyday listeners who own their local music — MP3, FLAC, WAV, AAC, M4A, OGG, and OPUS — and want a crisp, distraction-free player without subscriptions, ads, logins, or clutter.
 
-- **Original Pure Liquid Glass UI** — Deep Obsidian (`#0A0A0C`) + Crimson (`#E50914`) with frosted `Compose Haze` surfaces, specular hairline rims, and dark high-contrast Palette tinting on Now Playing. *(Zero purple, violet, or magenta.)*
+- **Original Liquid Glass UI & Motion** — Deep Obsidian (`#0A0A0C`) + Crimson (`#E50914`) with translucent `Compose Haze` frosted surfaces (`0.42f` tint, `28.dp` blur), spring-animated **sliding & drag-scrubbable capsule** bottom nav bar, sleek floating mini-player, staggered `'F'` soundwave cold-launch animation, and dark high-contrast Palette tinting on Now Playing. *(Zero purple, violet, or magenta.)*
 - **OnePlus-Style Smart Audio Filtering** — Strictly ignores ringtones, alarms, notifications, podcasts, clips under 30s (configurable: `Off` / `15s` / `30s` / `60s`), `<100 KB` snippets, call recordings, and WhatsApp/Telegram voice notes automatically.
 - **Rock-Solid Offline Playback (Jetpack Media3)** — `MediaSessionService` + ExoPlayer with gapless playback, AudioFocus, BecomingNoisy handling, lock-screen artwork, Bluetooth controls, and atomic queue restore.
 - **5-Band Hardware AudioFX EQ & BassBoost** — Dynamic `Equalizer` + `BassBoost` bound safely to ExoPlayer's `audioSessionId`, with presets and DataStore persistence.
@@ -97,8 +98,8 @@ cd FlickWave
 
 Requirements: **JDK 21**, **Android SDK 36**, **Gradle 9.6.0** (bundled via wrapper).
 
-### Optional Release Signing
-Create a gitignored `keystore.properties` in the project root:
+- **Release Build (`v2.6`):** R8-shrunk + resource-shrunk (~`5.8 MB` signed APK) with full keep rules in `app/proguard-rules.pro`.
+- **Optional Release Signing:** Create a gitignored `keystore.properties` in the project root:
 ```properties
 storeFile=path/to/release.keystore
 storePassword=...
@@ -114,7 +115,7 @@ If absent (e.g., on forks or CI), Gradle safely builds an unsigned release artif
 FlickWave is open-source under the **[GNU General Public License v3.0](LICENSE)**.
 
 - **Author:** Vansh Patel — [GitHub](https://github.com/Vansh-Patel31) · [Instagram](https://instagram.com/Vansh._.patel31) · [X (Twitter)](https://x.com/FlickForReal69)
-- **Glass Design Inspiration:** Studied [BitChord](https://github.com/kushagrasinghx/BitChord) by Kushagra Singh (`@kushagrasinghx`, GPL-3.0) for Compose Haze frosted-glass mechanics during Phase 1, then built FlickWave's own original offline-first layouts and components.
+- **Liquid Glass Mechanics Inspiration:** [BitChord](https://github.com/kushagrasinghx/BitChord) by Kushagra Singh (`@kushagrasinghx`, GPL-3.0) — studied for Compose Haze frosted glass and liquid capsule spring physics; FlickWave uses its own original 4-tab layout, smart filtering engine, and Wrapped cards.
 - **Synced Lyrics:** Powered by the free, keyless [LRCLIB](https://lrclib.net) API.
 
 See [NOTICE](NOTICE) and [CONTRIBUTING.md](CONTRIBUTING.md) for full details.

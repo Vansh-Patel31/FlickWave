@@ -1,6 +1,7 @@
 package com.flick.flickwave.feature.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,9 +68,16 @@ fun SongListRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (isActive) FlickColors.CrimsonSoft.copy(alpha = 0.72f) else Color.Transparent)
+            .padding(horizontal = 10.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isActive) FlickColors.Crimson.copy(alpha = 0.14f) else Color.Transparent)
+            .border(
+                width = 0.5.dp,
+                color = if (isActive) FlickColors.Crimson.copy(alpha = 0.30f) else Color.Transparent,
+                shape = RoundedCornerShape(14.dp),
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ArtworkThumb(
@@ -86,7 +94,7 @@ fun SongListRow(
             Text(
                 text = song.title,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (isActive) FlickColors.CrimsonBright else FlickColors.TextPrimary,
+                color = FlickColors.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

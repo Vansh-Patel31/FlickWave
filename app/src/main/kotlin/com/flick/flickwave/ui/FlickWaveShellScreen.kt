@@ -143,8 +143,8 @@ fun FlickWaveShellScreen(
     }
 
     val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val miniPlayerClearance = if (playbackState.currentSong != null) 78.dp else 0.dp
-    val bottomChromePadding = PaddingValues(bottom = navBarInset + 86.dp + miniPlayerClearance)
+    val miniPlayerClearance = if (playbackState.currentSong != null) 66.dp else 0.dp
+    val bottomChromePadding = PaddingValues(bottom = navBarInset + 96.dp + miniPlayerClearance)
 
     // Back gesture hierarchy: Lyrics -> Now Playing -> Wrapped -> Detail -> Home tab
     BackHandler(enabled = showLyricsOverlay || showNowPlaying || showWrappedScreen || activeDetail != null || selectedTab != RootTab.HOME) {
@@ -284,7 +284,7 @@ fun FlickWaveShellScreen(
                 )
             }
             if (playbackState.currentSong != null) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(7.dp))
             }
             GlassBottomNavBar(
                 selectedTab = selectedTab,

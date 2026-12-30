@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -50,10 +51,11 @@ import dev.chrisbanes.haze.HazeState
 import kotlin.math.roundToInt
 
 /**
- * FlickWave Floating Liquid Glass Mini-Player.
- * - Docked above the floating glass bottom navigation pill
- * - Hairline crimson progress bar along the bottom edge
- * - Marquee title, Play/Pause, Next, horizontal swipe-to-skip, tap to expand Now Playing
+ * Sleek Floating Liquid Glass Mini-Player inspired by BitChord's lightweight frosted chrome:
+ * - True translucent Haze glass (blur 28dp+, low tint alpha ~0.42f)
+ * - Clean minimal white Play/Pause & Next controls (no loud red circle block)
+ * - Inset rounded hairline crimson progress bar clipped cleanly inside pill bounds
+ * - Horizontal swipe-to-skip & tap to expand Now Playing
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -77,16 +79,16 @@ fun FloatingGlassMiniPlayer(
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     val animatedOffsetX by animateFloatAsState(
         targetValue = dragOffsetX,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
         label = "miniPlayerSwipe",
     )
 
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(50)
 
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = 18.dp)
             .offset { IntOffset(animatedOffsetX.roundToInt(), 0) }
             .pointerInput(song.id) {
                 detectHorizontalDragGestures(
@@ -99,33 +101,34 @@ fun FloatingGlassMiniPlayer(
                     },
                     onDragCancel = { dragOffsetX = 0f },
                     onHorizontalDrag = { _, delta ->
-                        dragOffsetX = (dragOffsetX + delta).coerceIn(-180f, 180f)
+                        dragOffsetX = (dragOffsetX + delta).coerceIn(-160f, 160f)
                     },
                 )
             }
             .clickable(onClick = onExpand),
         hazeState = hazeState,
         shape = shape,
-        blurRadius = blurRadius,
-        tintAlpha = 0.66f,
-        baseColor = FlickColors.ElevatedSurface,
+        blurRadius = blurRadius.coerceAtLeast(24.dp),
+        tintAlpha = 0.42f,
+        baseColor = Color(0xFF141418),
+        elevation = 12.dp,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().clip(shape)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 7.dp),
+                    .padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ArtworkThumb(
                     artUri = song.albumArtUri,
                     contentDescription = song.album,
-                    cornerRadius = 11.dp,
-                    placeholderIconSize = 18.dp,
-                    modifier = Modifier.size(44.dp),
+                    cornerRadius = 10.dp,
+                    placeholderIconSize = 16.dp,
+                    modifier = Modifier.size(40.dp),
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -137,54 +140,57 @@ fun FloatingGlassMiniPlayer(
                     )
                     Text(
                         text = song.artist,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         color = FlickColors.TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
 
-                Box(
+                IconButton(
+                    onClick = onPlayPause,
                     modifier = Modifier
                         .size(38.dp)
-                        .springPress(pressedScale = 0.90f)
-                        .clip(CircleShape)
-                        .background(FlickColors.Crimson)
-                        .clickable(onClick = onPlayPause),
-                    contentAlignment = Alignment.Center,
+                        .springPress(pressedScale = 0.88f),
                 ) {
                     Icon(
                         imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
                         tint = FlickColors.TextPrimary,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
 
                 IconButton(
                     onClick = onSkipNext,
-                    modifier = Modifier.size(38.dp),
+                    modifier = Modifier
+                        .size(36.dp)
+                        .springPress(pressedScale = 0.88f),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
                         contentDescription = "Next track",
-                        tint = FlickColors.TextPrimary,
+                        tint = FlickColors.TextPrimary.copy(alpha = 0.90f),
                         modifier = Modifier.size(24.dp),
                     )
                 }
             }
 
-            // Hairline crimson progress indicator embedded at bottom edge
+            // Clean inset progress bar so it never clips outside rounded corners
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 3.dp)
                     .height(2.dp)
-                    .background(FlickColors.SubtleDivider.copy(alpha = 0.7f)),
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.14f)),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progress)
                         .height(2.dp)
+                        .clip(CircleShape)
                         .background(FlickColors.CrimsonBright),
                 )
             }
