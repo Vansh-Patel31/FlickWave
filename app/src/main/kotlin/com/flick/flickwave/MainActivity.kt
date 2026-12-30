@@ -18,7 +18,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -26,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.flick.flickwave.core.designsystem.components.FlickWaveLaunchOverlay
 import com.flick.flickwave.core.designsystem.theme.FlickWaveTheme
 import com.flick.flickwave.ui.FlickWaveShellScreen
 import com.flick.flickwave.ui.PermissionOnboardingScreen
@@ -58,6 +63,7 @@ class MainActivity : ComponentActivity() {
                 }
                 var requestedOnce by remember { mutableStateOf(false) }
                 var requestedNotifOnce by remember { mutableStateOf(false) }
+                var showLaunchOverlay by rememberSaveable { mutableStateOf(true) }
 
                 val notifLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.RequestPermission(),
@@ -105,66 +111,84 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                if (hasPermission) {
-                    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                    val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
-                    val audioFxState by viewModel.audioFxState.collectAsStateWithLifecycle()
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (hasPermission) {
+                        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                        val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
+                        val audioFxState by viewModel.audioFxState.collectAsStateWithLifecycle()
+                        val lyricsState by viewModel.lyricsState.collectAsStateWithLifecycle()
+                        val cachedLyricsCount by viewModel.cachedLyricsCount.collectAsStateWithLifecycle()
+                        val wrappedStats by viewModel.wrappedStats.collectAsStateWithLifecycle()
+                        val selectedStatsRange by viewModel.selectedStatsRange.collectAsStateWithLifecycle()
 
-                    FlickWaveShellScreen(
-                        uiState = uiState,
-                        playbackState = playbackState,
-                        audioFxState = audioFxState,
-                        observePlaylistSongs = viewModel::observePlaylistSongs,
-                        onRefresh = viewModel::refreshLibrary,
-                        onSearchQueryChange = viewModel::onSearchQueryChange,
-                        onSelectSortOrder = viewModel::onSelectSortOrder,
-                        onToggleFavorite = viewModel::toggleFavorite,
-                        onPlaySongList = viewModel::playSongFromList,
-                        onShuffleList = viewModel::shufflePlay,
-                        onPlayNext = viewModel::playNext,
-                        onPlayPause = viewModel::playPause,
-                        onSkipNext = viewModel::skipNext,
-                        onSkipPrevious = viewModel::skipPrevious,
-                        onSeekTo = viewModel::seekTo,
-                        onToggleShuffle = viewModel::toggleShuffle,
-                        onCycleRepeat = viewModel::cycleRepeatMode,
-                        onJumpToQueueIndex = viewModel::jumpToQueueIndex,
-                        onRemoveQueueIndex = viewModel::removeQueueIndex,
-                        onSelectSleepTimer = viewModel::setSleepTimer,
-                        onSetEqEnabled = viewModel::setEqEnabled,
-                        onSelectEqPreset = viewModel::selectEqPreset,
-                        onSetEqBandLevel = viewModel::setEqBandLevel,
-                        onSetBassBoost = viewModel::setBassBoost,
-                        onCreatePlaylist = viewModel::createPlaylist,
-                        onRenamePlaylist = viewModel::renamePlaylist,
-                        onDeletePlaylist = viewModel::deletePlaylist,
-                        onAddSongToPlaylist = viewModel::addSongToPlaylist,
-                        onRemoveSongFromPlaylist = viewModel::removeSongFromPlaylist,
-                        onToggleFolderExcluded = viewModel::toggleFolderExcluded,
-                        onSelectMinDuration = viewModel::setMinTrackDurationSec,
-                        onToggleSmartFilter = viewModel::setFilterCallRecordings,
-                        onBlurIntensityChange = viewModel::setBlurIntensity,
-                        onToggleGapless = viewModel::setGaplessPlayback,
-                    )
-                } else {
-                    val showRationale = ActivityCompat.shouldShowRequestPermissionRationale(
-                        this,
-                        audioPermission,
-                    )
-                    val isPermanentlyDenied = requestedOnce && !showRationale
+                        FlickWaveShellScreen(
+                            uiState = uiState,
+                            playbackState = playbackState,
+                            audioFxState = audioFxState,
+                            lyricsState = lyricsState,
+                            cachedLyricsCount = cachedLyricsCount,
+                            wrappedStats = wrappedStats,
+                            selectedStatsRange = selectedStatsRange,
+                            observePlaylistSongs = viewModel::observePlaylistSongs,
+                            onRefresh = viewModel::refreshLibrary,
+                            onSearchQueryChange = viewModel::onSearchQueryChange,
+                            onSelectSortOrder = viewModel::onSelectSortOrder,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onPlaySongList = viewModel::playSongFromList,
+                            onPlaySongById = viewModel::playSongById,
+                            onShuffleList = viewModel::shufflePlay,
+                            onPlayNext = viewModel::playNext,
+                            onPlayPause = viewModel::playPause,
+                            onSkipNext = viewModel::skipNext,
+                            onSkipPrevious = viewModel::skipPrevious,
+                            onSeekTo = viewModel::seekTo,
+                            onToggleShuffle = viewModel::toggleShuffle,
+                            onCycleRepeat = viewModel::cycleRepeatMode,
+                            onJumpToQueueIndex = viewModel::jumpToQueueIndex,
+                            onRemoveQueueIndex = viewModel::removeQueueIndex,
+                            onSelectSleepTimer = viewModel::setSleepTimer,
+                            onSetEqEnabled = viewModel::setEqEnabled,
+                            onSelectEqPreset = viewModel::selectEqPreset,
+                            onSetEqBandLevel = viewModel::setEqBandLevel,
+                            onSetBassBoost = viewModel::setBassBoost,
+                            onCreatePlaylist = viewModel::createPlaylist,
+                            onRenamePlaylist = viewModel::renamePlaylist,
+                            onDeletePlaylist = viewModel::deletePlaylist,
+                            onAddSongToPlaylist = viewModel::addSongToPlaylist,
+                            onRemoveSongFromPlaylist = viewModel::removeSongFromPlaylist,
+                            onToggleFolderExcluded = viewModel::toggleFolderExcluded,
+                            onSelectMinDuration = viewModel::setMinTrackDurationSec,
+                            onToggleSmartFilter = viewModel::setFilterCallRecordings,
+                            onBlurIntensityChange = viewModel::setBlurIntensity,
+                            onToggleGapless = viewModel::setGaplessPlayback,
+                            onLoadLyrics = viewModel::loadLyricsFor,
+                            onClearCachedLyrics = viewModel::clearCachedLyrics,
+                            onSelectStatsRange = viewModel::selectStatsRange,
+                        )
+                    } else {
+                        val showRationale = ActivityCompat.shouldShowRequestPermissionRationale(
+                            this@MainActivity,
+                            audioPermission,
+                        )
+                        val isPermanentlyDenied = requestedOnce && !showRationale
 
-                    PermissionOnboardingScreen(
-                        showRationale = showRationale,
-                        isPermanentlyDenied = isPermanentlyDenied,
-                        onRequestPermission = { permissionLauncher.launch(audioPermission) },
-                        onOpenSettings = {
-                            val intent = Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", packageName, null),
-                            )
-                            startActivity(intent)
-                        },
-                    )
+                        PermissionOnboardingScreen(
+                            showRationale = showRationale,
+                            isPermanentlyDenied = isPermanentlyDenied,
+                            onRequestPermission = { permissionLauncher.launch(audioPermission) },
+                            onOpenSettings = {
+                                val intent = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", packageName, null),
+                                )
+                                startActivity(intent)
+                            },
+                        )
+                    }
+
+                    if (showLaunchOverlay) {
+                        FlickWaveLaunchOverlay(onFinished = { showLaunchOverlay = false })
+                    }
                 }
             }
         }

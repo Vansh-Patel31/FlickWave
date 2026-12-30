@@ -154,5 +154,5 @@ graph TD
 - [x] **Phase 1: Foundation, Logo & Local Music Engine** — *Completed (`.\gradlew.bat assembleDebug` passed with 0 errors)*
 - [x] **Phase 2: Jetpack Media3 Playback Engine & AudioFX DSP** — *Completed + Static Crash Audit fixes applied (`compose-bom:2026.06.01`, `media3:1.10.2`, defensive MediaStore/ContentObserver/DataStore, lazy MusicController connect, debug-only `CrashReporter`)*
 - [x] **Phase 3: Original FlickWave Pure Glass UI + Smart Audio Filtering** — *Completed (`.\gradlew.bat assembleDebug` passed with 0 errors)*
-- [ ] **Phase 4: Live Synced Lyrics (LRCLIB) & Offline "FlickWave Wrapped"** — *Pending*
-- [ ] **Phase 5: Pro Open-Source Polish & GitHub CI/CD** — *Pending*
+- [x] **Phase 4: Live Synced Lyrics (LRCLIB) & Offline "FlickWave Wrapped"** — *Completed (`.\gradlew.bat assembleDebug` passed with 0 errors)*
+- [x] **Phase 5: Pro Open-Source Polish, Glance Widget, Unit Tests & CI/CD (`v2.6`)** — *Completed (`versionName = "2.6"`, `versionCode = 26`, social links in Settings/README, cold-launch animated `'F'` soundwave overlay, `AnimatedContent` tab transitions, `springPress` micro-interactions, `PlayingEqualizerBars`, `BouncyFavoriteIcon`)*

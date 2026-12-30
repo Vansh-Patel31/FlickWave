@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.flick.flickwave.core.designsystem.components.ArtworkThumb
 import com.flick.flickwave.core.designsystem.components.DurationFormatter
+import com.flick.flickwave.core.designsystem.components.PlayingEqualizerBars
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import com.flick.flickwave.core.designsystem.theme.GLASS_EDGE_WIDTH
 import com.flick.flickwave.core.model.AudioFxState
@@ -133,13 +134,10 @@ fun QueueBottomSheet(
                             )
                         }
                         if (isCurrent) {
-                            Icon(
-                                imageVector = Icons.Rounded.GraphicEq,
-                                contentDescription = "Playing",
-                                tint = FlickColors.CrimsonBright,
-                                modifier = Modifier
-                                    .padding(horizontal = 8.dp)
-                                    .size(20.dp),
+                            PlayingEqualizerBars(
+                                isPlaying = playbackState.isPlaying,
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                                height = 16.dp,
                             )
                         } else {
                             IconButton(onClick = { onRemoveIndex(index) }) {

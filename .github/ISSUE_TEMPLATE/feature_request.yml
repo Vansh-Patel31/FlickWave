@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest an improvement or new feature for FlickWave
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature idea
+      description: Describe the feature and how it helps offline music listeners.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional context (optional)
+      description: Mockups, examples, or behavior details.

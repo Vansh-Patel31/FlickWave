@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shuffle
@@ -42,6 +43,7 @@ import com.flick.flickwave.core.designsystem.components.FlickWaveBrandMark
 import com.flick.flickwave.core.designsystem.components.GlassCard
 import com.flick.flickwave.core.designsystem.components.GlassIconButton
 import com.flick.flickwave.core.designsystem.components.GlassPill
+import com.flick.flickwave.core.designsystem.components.springPress
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import com.flick.flickwave.core.model.Album
 import com.flick.flickwave.core.model.ScanState
@@ -53,6 +55,7 @@ fun HomeTab(
     activeSongId: Long?,
     bottomPadding: PaddingValues,
     onRefresh: () -> Unit,
+    onOpenWrapped: () -> Unit,
     onShuffleAll: () -> Unit,
     onAlbumClick: (Album) -> Unit,
     onOpenFavorites: () -> Unit,
@@ -100,20 +103,31 @@ fun HomeTab(
                         )
                     }
                 }
-                if (isScanning) {
-                    Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = FlickColors.Crimson,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GlassIconButton(
+                        icon = Icons.Rounded.AutoGraph,
+                        contentDescription = "FlickWave Wrapped",
+                        tint = FlickColors.CrimsonBright,
+                        onClick = onOpenWrapped,
+                    )
+                    if (isScanning) {
+                        Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = FlickColors.Crimson,
+                            )
+                        }
+                    } else {
+                        GlassIconButton(
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = "Rescan library",
+                            onClick = onRefresh,
                         )
                     }
-                } else {
-                    GlassIconButton(
-                        icon = Icons.Rounded.Refresh,
-                        contentDescription = "Rescan library",
-                        onClick = onRefresh,
-                    )
                 }
             }
         }
@@ -130,7 +144,8 @@ fun HomeTab(
                 GlassPill(
                     modifier = Modifier
                         .weight(1f)
-                        .height(54.dp),
+                        .height(54.dp)
+                        .springPress(pressedScale = 0.95f),
                     baseColor = FlickColors.Crimson,
                     tintAlpha = 0.86f,
                     onClick = onShuffleAll,

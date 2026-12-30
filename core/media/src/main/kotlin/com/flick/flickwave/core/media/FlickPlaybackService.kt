@@ -130,6 +130,25 @@ class FlickPlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            WidgetBridge.ACTION_WIDGET_PLAY_PAUSE -> {
+                player?.let { p -> if (p.isPlaying) p.pause() else p.play() }
+            }
+            WidgetBridge.ACTION_WIDGET_NEXT -> {
+                player?.let { p -> if (p.hasNextMediaItem()) p.seekToNextMediaItem() }
+            }
+            WidgetBridge.ACTION_WIDGET_PREV -> {
+                player?.let { p ->
+                    if (p.currentPosition > 3_000L) p.seekTo(0L)
+                    else if (p.hasPreviousMediaItem()) p.seekToPreviousMediaItem()
+                    else p.seekTo(0L)
+                }
+            }
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
         val currentPlayer = player
         if (currentPlayer == null || !currentPlayer.playWhenReady || currentPlayer.mediaItemCount == 0) {
@@ -182,6 +201,7 @@ class FlickPlaybackService : MediaSessionService() {
             currentTrackLogged = false
             segmentStartElapsedMs = if (currentPlayer.isPlaying) SystemClock.elapsedRealtime() else null
 
+            pushWidgetState()
             scheduleQueueSnapshot()
         }
 
@@ -204,6 +224,7 @@ class FlickPlaybackService : MediaSessionService() {
                 // Save snapshot cleanly on pause so cold restart restores exact position
                 scheduleQueueSnapshot()
             }
+            pushWidgetState()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -389,6 +410,18 @@ class FlickPlaybackService : MediaSessionService() {
         serviceScope.launch(Dispatchers.IO) {
             runCatching { playHistoryDao.insertPlay(entry) }
         }
+    }
+
+    private fun pushWidgetState() {
+        val currentPlayer = player
+        val song = currentPlayer?.currentMediaItem?.let(MediaItemMapper::toSong)
+        WidgetBridge.saveAndNotify(
+            context = this,
+            title = song?.title ?: "FlickWave",
+            artist = song?.artist ?: "Tap to play music",
+            isPlaying = currentPlayer?.isPlaying == true,
+            artUri = song?.albumArtUri.orEmpty(),
+        )
     }
 
     private fun scheduleQueueSnapshot() {

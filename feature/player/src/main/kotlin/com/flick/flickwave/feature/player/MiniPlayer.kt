@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.flick.flickwave.core.designsystem.components.ArtworkThumb
 import com.flick.flickwave.core.designsystem.components.GlassSurface
+import com.flick.flickwave.core.designsystem.components.springPress
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import com.flick.flickwave.core.model.PlaybackState
 import dev.chrisbanes.haze.HazeState
@@ -146,6 +147,7 @@ fun FloatingGlassMiniPlayer(
                 Box(
                     modifier = Modifier
                         .size(38.dp)
+                        .springPress(pressedScale = 0.90f)
                         .clip(CircleShape)
                         .background(FlickColors.Crimson)
                         .clickable(onClick = onPlayPause),

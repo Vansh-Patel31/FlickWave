@@ -2,9 +2,11 @@ package com.flick.flickwave
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.flick.flickwave.core.data.lyrics.LyricsRepository
 import com.flick.flickwave.core.data.prefs.UserPreferences
 import com.flick.flickwave.core.data.prefs.UserPreferencesRepository
 import com.flick.flickwave.core.data.repository.LibraryRepository
+import com.flick.flickwave.core.data.stats.StatsRepository
 import com.flick.flickwave.core.media.AudioFxController
 import com.flick.flickwave.core.media.MusicController
 import com.flick.flickwave.core.model.Album
@@ -12,29 +14,37 @@ import com.flick.flickwave.core.model.Artist
 import com.flick.flickwave.core.model.AudioFxState
 import com.flick.flickwave.core.model.Folder
 import com.flick.flickwave.core.model.LibrarySortOrder
+import com.flick.flickwave.core.model.LyricsState
 import com.flick.flickwave.core.model.PlaybackState
 import com.flick.flickwave.core.model.Playlist
 import com.flick.flickwave.core.model.ScanState
 import com.flick.flickwave.core.model.SleepTimerOption
 import com.flick.flickwave.core.model.Song
+import com.flick.flickwave.core.model.StatsTimeRange
+import com.flick.flickwave.core.model.WrappedStats
 import com.flick.flickwave.feature.library.LibraryUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
+    private val lyricsRepository: LyricsRepository,
+    private val statsRepository: StatsRepository,
     private val preferencesRepository: UserPreferencesRepository,
     private val musicController: MusicController,
     private val audioFxController: AudioFxController,
@@ -42,11 +52,35 @@ class MainViewModel @Inject constructor(
 
     private val searchQuery = MutableStateFlow("")
     private val sortOrder = MutableStateFlow(LibrarySortOrder.TITLE_ASC)
+    private val _selectedStatsRange = MutableStateFlow(StatsTimeRange.ALL_TIME)
+    val selectedStatsRange: StateFlow<StatsTimeRange> = _selectedStatsRange.asStateFlow()
+
+    private val _lyricsState = MutableStateFlow<LyricsState>(LyricsState.Idle)
+    val lyricsState: StateFlow<LyricsState> = _lyricsState.asStateFlow()
+    private var lastLoadedLyricsSongId: Long? = null
+
     private var initialScanTriggered = false
     private var observerStarted = false
 
     val playbackState: StateFlow<PlaybackState> = musicController.state
     val audioFxState: StateFlow<AudioFxState> = audioFxController.state
+
+    val wrappedStats: StateFlow<WrappedStats> = _selectedStatsRange
+        .flatMapLatest { range -> statsRepository.observeWrappedStats(range) }
+        .catch { emit(WrappedStats()) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = WrappedStats(),
+        )
+
+    val cachedLyricsCount: StateFlow<Int> = lyricsRepository.observeCachedLyricsCount()
+        .catch { emit(0) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0,
+        )
 
     private val coreLibraryFlow = combine(
         libraryRepository.scanState,
@@ -269,6 +303,33 @@ class MainViewModel @Inject constructor(
 
     fun setGaplessPlayback(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setGaplessPlayback(enabled) }
+    }
+
+    fun selectStatsRange(range: StatsTimeRange) {
+        _selectedStatsRange.value = range
+    }
+
+    fun clearCachedLyrics() {
+        viewModelScope.launch { lyricsRepository.clearCachedLyrics() }
+    }
+
+    fun loadLyricsFor(song: Song, forceRefresh: Boolean = false) {
+        if (!forceRefresh && lastLoadedLyricsSongId == song.id && _lyricsState.value is LyricsState.Found) {
+            return
+        }
+        lastLoadedLyricsSongId = song.id
+        _lyricsState.value = LyricsState.Loading
+        viewModelScope.launch {
+            _lyricsState.value = lyricsRepository.getLyrics(song, forceRefresh = forceRefresh)
+        }
+    }
+
+    fun playSongById(songId: Long) {
+        val songs = uiState.value.songs
+        val index = songs.indexOfFirst { it.id == songId }
+        if (index >= 0) {
+            musicController.playQueue(songs, index)
+        }
     }
 
     private data class CoreBundle(

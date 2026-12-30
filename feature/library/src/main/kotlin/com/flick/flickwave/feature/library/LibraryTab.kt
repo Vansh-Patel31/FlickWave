@@ -1,5 +1,10 @@
 package com.flick.flickwave.feature.library
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -207,7 +212,12 @@ fun LibraryTab(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        when (selectedSection) {
+        AnimatedContent(
+            targetState = selectedSection,
+            transitionSpec = { fadeIn(tween(190)) togetherWith fadeOut(tween(120)) },
+            label = "librarySectionTransition",
+        ) { section ->
+            when (section) {
             LibrarySection.SONGS -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -488,6 +498,7 @@ fun LibraryTab(
                     }
                 }
             }
+        }
         }
     }
 

@@ -190,6 +190,44 @@ interface PlayHistoryDao {
     )
     fun observeRecentSongIds(limit: Int = 12): Flow<List<Long>>
 
+    @Query("SELECT COALESCE(SUM(played_ms), 0) FROM play_history WHERE played_at >= :sinceMs")
+    fun observeTotalListeningMsSince(sinceMs: Long): Flow<Long>
+
+    @Query("SELECT COUNT(*) FROM play_history WHERE played_at >= :sinceMs")
+    fun observeTotalPlayCountSince(sinceMs: Long): Flow<Int>
+
+    @Query(
+        """
+        SELECT song_id, title, artist, album_art_uri,
+               COUNT(*) AS play_count,
+               SUM(played_ms) AS total_played_ms
+        FROM play_history
+        WHERE played_at >= :sinceMs
+        GROUP BY song_id
+        ORDER BY play_count DESC, total_played_ms DESC
+        LIMIT :limit
+        """,
+    )
+    fun observeTopSongsSince(sinceMs: Long, limit: Int = 5): Flow<List<TopSongRow>>
+
+    @Query(
+        """
+        SELECT artist,
+               COUNT(*) AS play_count,
+               SUM(played_ms) AS total_played_ms,
+               MAX(album_art_uri) AS sample_art_uri
+        FROM play_history
+        WHERE played_at >= :sinceMs
+        GROUP BY artist
+        ORDER BY total_played_ms DESC, play_count DESC
+        LIMIT :limit
+        """,
+    )
+    fun observeTopArtistsSince(sinceMs: Long, limit: Int = 5): Flow<List<TopArtistRow>>
+
+    @Query("SELECT played_at FROM play_history WHERE played_at >= :sinceMs")
+    fun observePlayTimestampsSince(sinceMs: Long): Flow<List<Long>>
+
     @Query("DELETE FROM play_history")
     suspend fun clearHistory()
 }
@@ -207,6 +245,9 @@ interface LyricsCacheDao {
 
     @Query("DELETE FROM cached_lyrics WHERE song_id = :songId")
     suspend fun deleteBySongId(songId: Long)
+
+    @Query("SELECT COUNT(*) FROM cached_lyrics")
+    fun observeCachedCount(): Flow<Int>
 
     @Query("DELETE FROM cached_lyrics")
     suspend fun clearAll()

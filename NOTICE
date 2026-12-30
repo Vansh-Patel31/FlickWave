@@ -1,0 +1,30 @@
+FlickWave — Offline-First Open-Source Android Music Player
+Copyright (C) 2026 Vansh Patel (@Vansh-Patel31)
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details (LICENSE).
+
+-------------------------------------------------------------------------------
+THIRD-PARTY & INSPIRATION ATTRIBUTIONS
+-------------------------------------------------------------------------------
+
+1. BitChord — https://github.com/kushagrasinghx/BitChord (GNU GPL v3.0)
+   Upstream reference by Kushagra Singh (@kushagrasinghx) and contributors.
+   FlickWave studied BitChord's Compose Haze frosted/liquid glass approach
+   during Phase 1, then built its own original offline-first layouts,
+   navigation shell, smart filtering engine, and Wrapped cards.
+   No YouTube Music scraping, InnerTube code, or proprietary fonts are included.
+
+2. LRCLIB — https://lrclib.net
+   Free, keyless public synced-lyrics API used solely for optional lyrics lookup.
+
+3. Open-Source Libraries
+   - Jetpack Compose, Material 3, Media3, Room, DataStore, Glance, Palette
+   - Hilt (Dagger), Coil 3, Ktor Client, Compose Haze (Chris Banes)

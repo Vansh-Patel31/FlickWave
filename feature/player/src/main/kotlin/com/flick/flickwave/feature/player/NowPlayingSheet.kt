@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -69,9 +70,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.flick.flickwave.core.designsystem.components.ArtworkThumb
+import com.flick.flickwave.core.designsystem.components.BouncyFavoriteIcon
 import com.flick.flickwave.core.designsystem.components.DurationFormatter
 import com.flick.flickwave.core.designsystem.components.FormatBadge
 import com.flick.flickwave.core.designsystem.components.GlassPill
+import com.flick.flickwave.core.designsystem.components.springPress
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import com.flick.flickwave.core.designsystem.theme.extractAmbientArtworkColor
 import com.flick.flickwave.core.model.PlaybackState
@@ -98,6 +101,7 @@ fun NowPlayingScreen(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onToggleFavorite: (Long) -> Unit,
+    onOpenLyrics: () -> Unit,
     onOpenQueue: () -> Unit,
     onOpenEq: () -> Unit,
     onOpenSleepTimer: () -> Unit,
@@ -270,10 +274,8 @@ fun NowPlayingScreen(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     IconButton(onClick = { onToggleFavorite(song.id) }) {
-                        Icon(
-                            imageVector = if (song.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = if (song.isFavorite) "Remove favorite" else "Add favorite",
-                            tint = if (song.isFavorite) FlickColors.CrimsonBright else FlickColors.TextSecondary,
+                        BouncyFavoriteIcon(
+                            isFavorite = song.isFavorite,
                             modifier = Modifier.size(28.dp),
                         )
                     }
@@ -348,6 +350,7 @@ fun NowPlayingScreen(
                     Box(
                         modifier = Modifier
                             .size(72.dp)
+                            .springPress(pressedScale = 0.91f)
                             .clip(CircleShape)
                             .background(FlickColors.Crimson)
                             .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
@@ -404,10 +407,16 @@ fun NowPlayingScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        UtilityChip(
+                            icon = Icons.Rounded.Lyrics,
+                            label = "Lyrics",
+                            active = false,
+                            onClick = onOpenLyrics,
+                        )
                         UtilityChip(
                             icon = Icons.AutoMirrored.Rounded.QueueMusic,
                             label = "Queue",
@@ -424,7 +433,7 @@ fun NowPlayingScreen(
                             icon = Icons.Rounded.Bedtime,
                             label = if (timerActive) {
                                 if (playbackState.stopAtEndOfTrack) {
-                                    "Track End"
+                                    "End"
                                 } else {
                                     DurationFormatter.format(playbackState.sleepTimerRemainingMs ?: 0L)
                                 }

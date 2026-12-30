@@ -42,8 +42,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.flick.flickwave.core.designsystem.components.ArtworkThumb
+import com.flick.flickwave.core.designsystem.components.BouncyFavoriteIcon
 import com.flick.flickwave.core.designsystem.components.DurationFormatter
 import com.flick.flickwave.core.designsystem.components.FormatBadge
+import com.flick.flickwave.core.designsystem.components.PlayingEqualizerBars
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import com.flick.flickwave.core.model.Playlist
 import com.flick.flickwave.core.model.Song
@@ -104,11 +106,17 @@ fun SongListRow(
             }
         }
 
+        if (isActive) {
+            PlayingEqualizerBars(
+                isPlaying = true,
+                modifier = Modifier.padding(end = 6.dp),
+                height = 14.dp,
+            )
+        }
+
         IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
-            Icon(
-                imageVector = if (song.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = if (song.isFavorite) "Remove favorite" else "Add favorite",
-                tint = if (song.isFavorite) FlickColors.CrimsonBright else FlickColors.TextSecondary,
+            BouncyFavoriteIcon(
+                isFavorite = song.isFavorite,
                 modifier = Modifier.size(20.dp),
             )
         }

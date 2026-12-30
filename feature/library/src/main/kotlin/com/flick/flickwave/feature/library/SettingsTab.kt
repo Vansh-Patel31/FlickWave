@@ -1,5 +1,8 @@
 package com.flick.flickwave.feature.library
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,12 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.flick.flickwave.core.designsystem.components.FlickWaveBrandMark
 import com.flick.flickwave.core.designsystem.components.GlassCard
@@ -35,13 +40,17 @@ import com.flick.flickwave.core.designsystem.theme.FlickColors
 @Composable
 fun SettingsTab(
     state: LibraryUiState,
+    cachedLyricsCount: Int,
     bottomPadding: PaddingValues,
     onToggleSmartFilter: (Boolean) -> Unit,
     onSelectMinDuration: (Int) -> Unit,
     onUnhideFolder: (String) -> Unit,
     onBlurIntensityChange: (Float) -> Unit,
     onToggleGapless: (Boolean) -> Unit,
+    onClearCachedLyrics: () -> Unit,
 ) {
+    val context = LocalContext.current
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -145,7 +154,7 @@ fun SettingsTab(
             }
         }
 
-        // Appearance & Playback
+        // Appearance, Playback & Storage
         item {
             GlassCard(shape = RoundedCornerShape(20.dp)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -198,27 +207,101 @@ fun SettingsTab(
                             ),
                         )
                     }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = cachedLyricsCount > 0) {
+                                onClearCachedLyrics()
+                                Toast.makeText(context, "Cleared cached lyrics", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Clear Cached Lyrics", style = MaterialTheme.typography.titleMedium, color = FlickColors.TextPrimary)
+                            Text(
+                                text = if (cachedLyricsCount == 0) {
+                                    "No cached lyrics stored locally"
+                                } else {
+                                    "$cachedLyricsCount track${if (cachedLyricsCount == 1) "" else "s"} cached for offline viewing"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = FlickColors.TextSecondary,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteSweep,
+                            contentDescription = "Clear cached lyrics",
+                            tint = if (cachedLyricsCount > 0) FlickColors.CrimsonBright else FlickColors.TextTertiary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             }
         }
 
-        // About card
+        // About, Social Links & Open-Source Attribution
         item {
             GlassCard(shape = RoundedCornerShape(20.dp)) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FlickWaveBrandMark(size = 44.dp)
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text("FlickWave", style = MaterialTheme.typography.titleLarge, color = FlickColors.TextPrimary)
-                        Text(
-                            "Offline-first music player · Zero ads · Zero tracking\nGNU GPL v3.0 · Pure Glass Edition",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = FlickColors.TextSecondary,
-                        )
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FlickWaveBrandMark(size = 46.dp)
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column {
+                            Text("FlickWave v2.6", style = MaterialTheme.typography.titleLarge, color = FlickColors.TextPrimary)
+                            Text(
+                                "By Vansh Patel (@Vansh-Patel31) · GNU GPL v3.0",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = FlickColors.CrimsonBright,
+                            )
+                        }
                     }
+
+                    // Social glass pill buttons
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            "GitHub" to "https://github.com/Vansh-Patel31",
+                            "Instagram" to "https://instagram.com/Vansh._.patel31",
+                            "X" to "https://x.com/FlickForReal69",
+                        ).forEach { (label, url) ->
+                            GlassPill(
+                                modifier = Modifier.weight(1f),
+                                baseColor = FlickColors.ElevatedSurface,
+                                tintAlpha = 0.78f,
+                                onClick = {
+                                    runCatching {
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                        context.startActivity(intent)
+                                    }.onFailure {
+                                        Toast.makeText(context, "No browser found to open $label", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = FlickColors.TextPrimary,
+                                    modifier = Modifier.padding(vertical = 9.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        "100% offline-first. Internet is used solely for optional keyless LRCLIB lyrics. Zero ads, zero tracking, zero accounts.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = FlickColors.TextSecondary,
+                    )
+                    Text(
+                        "Liquid Glass blur inspiration: BitChord (github.com/kushagrasinghx/BitChord). Synced lyrics powered by LRCLIB (lrclib.net).",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FlickColors.TextTertiary,
+                    )
                 }
             }
         }

@@ -156,13 +156,13 @@ class MediaStoreAudioScanner @Inject constructor(
 
                 // 2. Smart folder blacklist & filename/size heuristics
                 if (filterCallRecordings) {
-                    if (isBlacklistedPath(combinedPathLower)) continue
+                    if (AudioFilterRules.isBlacklistedPath(combinedPathLower)) continue
 
                     val sizeBytes = cursor.safeLong(sizeCol)
-                    if (sizeBytes in 1L until MIN_MUSIC_SIZE_BYTES) continue
+                    if (sizeBytes in 1L until AudioFilterRules.MIN_MUSIC_SIZE_BYTES) continue
 
                     val fileBaseName = displayName.substringBeforeLast('.').trim()
-                    if (isCallOrVoiceFilename(fileBaseName)) continue
+                    if (AudioFilterRules.isCallOrVoiceFilename(fileBaseName)) continue
                 }
 
                 val albumId = cursor.safeLong(albumIdCol)
