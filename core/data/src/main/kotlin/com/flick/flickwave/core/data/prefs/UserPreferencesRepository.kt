@@ -28,6 +28,7 @@ data class UserPreferences(
     val glassyPlayerTheme: Boolean = true,
     val blurIntensity: Float = 0.75f,
     val gaplessPlayback: Boolean = true,
+    val stopOnSwipeAway: Boolean = true,
     val eqEnabled: Boolean = false,
     val eqPresetName: String = "Flat",
     val eqBandLevelsMb: List<Short> = emptyList(),
@@ -49,6 +50,7 @@ class UserPreferencesRepository @Inject constructor(
         val GLASSY_PLAYER_THEME = booleanPreferencesKey("glassy_player_theme")
         val BLUR_INTENSITY = floatPreferencesKey("blur_intensity")
         val GAPLESS_PLAYBACK = booleanPreferencesKey("gapless_playback")
+        val STOP_ON_SWIPE_AWAY = booleanPreferencesKey("stop_on_swipe_away")
         val EQ_ENABLED = booleanPreferencesKey("eq_enabled")
         val EQ_PRESET_NAME = stringPreferencesKey("eq_preset_name")
         val EQ_BAND_LEVELS_MB = stringPreferencesKey("eq_band_levels_mb")
@@ -78,6 +80,7 @@ class UserPreferencesRepository @Inject constructor(
                 glassyPlayerTheme = prefs[Keys.GLASSY_PLAYER_THEME] ?: true,
                 blurIntensity = prefs[Keys.BLUR_INTENSITY] ?: 0.75f,
                 gaplessPlayback = prefs[Keys.GAPLESS_PLAYBACK] ?: true,
+                stopOnSwipeAway = prefs[Keys.STOP_ON_SWIPE_AWAY] ?: true,
                 eqEnabled = prefs[Keys.EQ_ENABLED] ?: false,
                 eqPresetName = prefs[Keys.EQ_PRESET_NAME] ?: "Flat",
                 eqBandLevelsMb = parsedBands,
@@ -117,6 +120,10 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setGaplessPlayback(enabled: Boolean) {
         context.flickWaveDataStore.edit { it[Keys.GAPLESS_PLAYBACK] = enabled }
+    }
+
+    suspend fun setStopOnSwipeAway(enabled: Boolean) {
+        context.flickWaveDataStore.edit { it[Keys.STOP_ON_SWIPE_AWAY] = enabled }
     }
 
     suspend fun setEqEnabled(enabled: Boolean) {

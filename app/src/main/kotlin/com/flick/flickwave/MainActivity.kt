@@ -161,6 +161,7 @@ class MainActivity : ComponentActivity() {
                             onToggleSmartFilter = viewModel::setFilterCallRecordings,
                             onBlurIntensityChange = viewModel::setBlurIntensity,
                             onToggleGapless = viewModel::setGaplessPlayback,
+                            onToggleStopOnSwipeAway = viewModel::setStopOnSwipeAway,
                             onLoadLyrics = viewModel::loadLyricsFor,
                             onClearCachedLyrics = viewModel::clearCachedLyrics,
                             onSelectStatsRange = viewModel::selectStatsRange,

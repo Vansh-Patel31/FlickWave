@@ -54,6 +54,7 @@ fun SettingsTab(
     onUnhideFolder: (String) -> Unit,
     onBlurIntensityChange: (Float) -> Unit,
     onToggleGapless: (Boolean) -> Unit,
+    onToggleStopOnSwipeAway: (Boolean) -> Unit,
     onClearCachedLyrics: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -223,6 +224,30 @@ fun SettingsTab(
                         Switch(
                             checked = state.gaplessPlayback,
                             onCheckedChange = onToggleGapless,
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = FlickColors.Crimson,
+                                checkedThumbColor = FlickColors.TextPrimary,
+                            ),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Stop Playback on Swipe Away", style = MaterialTheme.typography.titleMedium, color = FlickColors.TextPrimary)
+                            Text(
+                                "Closes playback and clears the notification when swiped from Recents.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = FlickColors.TextSecondary,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Switch(
+                            checked = state.stopOnSwipeAway,
+                            onCheckedChange = onToggleStopOnSwipeAway,
                             colors = SwitchDefaults.colors(
                                 checkedTrackColor = FlickColors.Crimson,
                                 checkedThumbColor = FlickColors.TextPrimary,

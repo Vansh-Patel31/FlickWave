@@ -172,6 +172,7 @@ class MainViewModel @Inject constructor(
             excludedFolders = prefs.excludedFolders,
             blurIntensity = prefs.blurIntensity,
             gaplessPlayback = prefs.gaplessPlayback,
+            stopOnSwipeAway = prefs.stopOnSwipeAway,
             totalDurationMs = core.songs.sumOf { it.durationMs },
             favoriteCount = core.songs.count { it.isFavorite },
         )
@@ -303,6 +304,10 @@ class MainViewModel @Inject constructor(
 
     fun setGaplessPlayback(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setGaplessPlayback(enabled) }
+    }
+
+    fun setStopOnSwipeAway(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setStopOnSwipeAway(enabled) }
     }
 
     fun selectStatsRange(range: StatsTimeRange) {

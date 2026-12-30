@@ -48,6 +48,7 @@ data class LibraryUiState(
     val excludedFolders: Set<String> = emptySet(),
     val blurIntensity: Float = 0.75f,
     val gaplessPlayback: Boolean = true,
+    val stopOnSwipeAway: Boolean = true,
     val totalDurationMs: Long = 0L,
     val favoriteCount: Int = 0,
 )

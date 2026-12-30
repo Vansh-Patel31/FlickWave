@@ -71,6 +71,9 @@ class FlickPlaybackService : MediaSessionService() {
     // Queue persistence debounce
     private var saveSnapshotJob: Job? = null
 
+    @Volatile
+    private var stopOnSwipeAway: Boolean = true
+
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
@@ -118,11 +121,12 @@ class FlickPlaybackService : MediaSessionService() {
             .setCallback(sessionCallback)
             .build()
 
-        // Observe gapless preference toggle safely
+        // Observe playback preferences safely
         serviceScope.launch {
             preferencesRepository.preferences
                 .catch { /* keep playback alive on prefs read error */ }
-                .collect {
+                .collect { prefs ->
+                    stopOnSwipeAway = prefs.stopOnSwipeAway
                     player?.skipSilenceEnabled = false
                 }
         }
@@ -151,9 +155,22 @@ class FlickPlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val currentPlayer = player
-        if (currentPlayer == null || !currentPlayer.playWhenReady || currentPlayer.mediaItemCount == 0) {
+        val shouldStop = stopOnSwipeAway ||
+            currentPlayer == null ||
+            !currentPlayer.playWhenReady ||
+            currentPlayer.mediaItemCount == 0
+
+        if (shouldStop) {
             flushPlayHistoryIfEligible()
             saveQueueSnapshotNow()
+            cancelSleepTimer(restoreVolume = false)
+            runCatching {
+                currentPlayer?.pause()
+                currentPlayer?.stop()
+                currentPlayer?.clearMediaItems()
+            }
+            pushWidgetState()
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             stopSelf()
         }
     }

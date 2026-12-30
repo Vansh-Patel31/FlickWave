@@ -102,6 +102,7 @@ fun FlickWaveShellScreen(
     onToggleSmartFilter: (Boolean) -> Unit,
     onBlurIntensityChange: (Float) -> Unit,
     onToggleGapless: (Boolean) -> Unit,
+    onToggleStopOnSwipeAway: (Boolean) -> Unit,
     onLoadLyrics: (Song, Boolean) -> Unit,
     onClearCachedLyrics: () -> Unit,
     onSelectStatsRange: (StatsTimeRange) -> Unit,
@@ -254,6 +255,7 @@ fun FlickWaveShellScreen(
                         onUnhideFolder = onToggleFolderExcluded,
                         onBlurIntensityChange = onBlurIntensityChange,
                         onToggleGapless = onToggleGapless,
+                        onToggleStopOnSwipeAway = onToggleStopOnSwipeAway,
                         onClearCachedLyrics = onClearCachedLyrics,
                     )
                 }
