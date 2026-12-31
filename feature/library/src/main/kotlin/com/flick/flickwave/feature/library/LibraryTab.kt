@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -45,13 +46,14 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.flick.flickwave.core.designsystem.components.GlassContextMenu
+import com.flick.flickwave.core.designsystem.components.GlassMenuDivider
+import com.flick.flickwave.core.designsystem.components.GlassMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -102,6 +104,7 @@ fun LibraryTab(
     onDeletePlaylist: (Long) -> Unit,
     onAddSongsToPlaylist: (Long, List<Long>) -> Unit,
     onRemoveSongFromPlaylist: (Long, Long) -> Unit,
+    playlistsOnlyMode: Boolean = false,
 ) {
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Playlist?>(null) }
@@ -169,7 +172,7 @@ fun LibraryTab(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Library",
+                text = if (playlistsOnlyMode) "Playlists" else "Library",
                 style = MaterialTheme.typography.headlineLarge.copy(
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
@@ -179,7 +182,7 @@ fun LibraryTab(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (selectedSection == LibrarySection.SONGS) {
+                if (!playlistsOnlyMode && selectedSection == LibrarySection.SONGS) {
                     Box {
                         GlassIconButton(
                             icon = Icons.AutoMirrored.Rounded.Sort,
@@ -187,10 +190,9 @@ fun LibraryTab(
                             size = 38.dp,
                             onClick = { sortMenuExpanded = true },
                         )
-                        DropdownMenu(
+                        GlassContextMenu(
                             expanded = sortMenuExpanded,
                             onDismissRequest = { sortMenuExpanded = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
                         ) {
                             listOf(
                                 LibrarySortOrder.TITLE_ASC to "Title (A–Z)",
@@ -198,13 +200,10 @@ fun LibraryTab(
                                 LibrarySortOrder.DURATION_DESC to "Duration",
                                 LibrarySortOrder.ARTIST_ASC to "Artist",
                             ).forEach { (order, label) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = label,
-                                            color = if (state.sortOrder == order) FlickColors.CrimsonBright else MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    },
+                                GlassMenuItem(
+                                    label = label,
+                                    icon = Icons.Rounded.Check,
+                                    accent = state.sortOrder == order,
                                     onClick = {
                                         sortMenuExpanded = false
                                         onSelectSortOrder(order)
@@ -214,7 +213,7 @@ fun LibraryTab(
                         }
                     }
                 }
-                if (selectedSection == LibrarySection.PLAYLISTS) {
+                if (playlistsOnlyMode || selectedSection == LibrarySection.PLAYLISTS) {
                     GlassIconButton(
                         icon = Icons.Rounded.Add,
                         contentDescription = "New playlist",
@@ -229,30 +228,32 @@ fun LibraryTab(
             }
         }
 
-        // Wide horizontal glass filter pills
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            LibrarySection.entries.forEach { section ->
-                val selected = section == selectedSection
-                GlassPill(
-                    baseColor = if (selected) FlickColors.CrimsonBright else Color(0xFF1A1A1F),
-                    tintAlpha = if (selected) 0.24f else 0.56f,
-                    onClick = { onSelectSection(section) },
-                ) {
-                    Text(
-                        text = section.label,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                        color = if (selected) FlickColors.CrimsonBright else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+        // Wide horizontal glass filter pills (Playlists first; hidden in center Playlists hub)
+        if (!playlistsOnlyMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LibrarySection.entries.forEach { section ->
+                    val selected = section == selectedSection
+                    GlassPill(
+                        baseColor = if (selected) FlickColors.CrimsonBright else MaterialTheme.colorScheme.surfaceVariant,
+                        tintAlpha = if (selected) 0.24f else 0.72f,
+                        onClick = { onSelectSection(section) },
+                    ) {
+                        Text(
+                            text = section.label,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = if (selected) FlickColors.CrimsonBright else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
                 }
             }
         }
@@ -481,42 +482,54 @@ fun LibraryTab(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = bottomPadding,
                     ) {
-                        // Prominent "+ New Playlist" glass pill CTA
+                        // Sleek compact "+ New Playlist" glass pill CTA matching Home's pills
                         item {
-                            GlassPill(
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                                    .height(46.dp)
-                                    .springPress(pressedScale = 0.96f),
-                                baseColor = FlickColors.Crimson,
-                                tintAlpha = 0.85f,
-                                onClick = {
-                                    haptics.play(Haptic.Select)
-                                    showCreatePlaylist = true
-                                },
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                GlassPill(
+                                    modifier = Modifier
+                                        .height(42.dp)
+                                        .springPress(pressedScale = 0.95f),
+                                    baseColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    tintAlpha = 0.85f,
+                                    onClick = {
+                                        haptics.play(Haptic.Select)
+                                        showCreatePlaylist = true
+                                    },
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Add,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    Text(
-                                        text = "New Playlist",
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                        color = Color.White,
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = null,
+                                            tint = FlickColors.CrimsonBright,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = "New Playlist",
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
                                 }
+                                Text(
+                                    text = "${state.playlists.size} playlist${if (state.playlists.size == 1) "" else "s"}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                         }
 
                         // Built-in Favorites smart playlist
@@ -646,40 +659,42 @@ fun LibraryTab(
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
-                                        DropdownMenu(
+                                        GlassContextMenu(
                                             expanded = menuOpen,
                                             onDismissRequest = { menuOpen = false },
-                                            containerColor = MaterialTheme.colorScheme.surface,
                                         ) {
-                                            DropdownMenuItem(
-                                                text = { Text("Play", color = MaterialTheme.colorScheme.onSurface) },
-                                                leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) },
+                                            GlassMenuItem(
+                                                label = "Play",
+                                                icon = Icons.Rounded.PlayArrow,
                                                 enabled = playlist.songCount > 0,
                                                 onClick = {
                                                     menuOpen = false
                                                     onPlayPlaylist(playlist, false)
                                                 },
                                             )
-                                            DropdownMenuItem(
-                                                text = { Text("Shuffle", color = MaterialTheme.colorScheme.onSurface) },
-                                                leadingIcon = { Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = FlickColors.CrimsonBright) },
+                                            GlassMenuItem(
+                                                label = "Shuffle",
+                                                icon = Icons.Rounded.Shuffle,
+                                                accent = playlist.songCount > 0,
                                                 enabled = playlist.songCount > 0,
                                                 onClick = {
                                                     menuOpen = false
                                                     onPlayPlaylist(playlist, true)
                                                 },
                                             )
-                                            DropdownMenuItem(
-                                                text = { Text("Rename", color = MaterialTheme.colorScheme.onSurface) },
-                                                leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) },
+                                            GlassMenuItem(
+                                                label = "Rename",
+                                                icon = Icons.Rounded.Edit,
                                                 onClick = {
                                                     menuOpen = false
                                                     renameTarget = playlist
                                                 },
                                             )
-                                            DropdownMenuItem(
-                                                text = { Text("Delete", color = FlickColors.CrimsonBright) },
-                                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = FlickColors.CrimsonBright) },
+                                            GlassMenuDivider()
+                                            GlassMenuItem(
+                                                label = "Delete",
+                                                icon = Icons.Rounded.DeleteOutline,
+                                                destructive = true,
                                                 onClick = {
                                                     menuOpen = false
                                                     deleteTarget = playlist

@@ -20,17 +20,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.QueuePlayNext
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +47,8 @@ import com.flick.flickwave.core.designsystem.components.ArtworkThumb
 import com.flick.flickwave.core.designsystem.components.BouncyFavoriteIcon
 import com.flick.flickwave.core.designsystem.components.DurationFormatter
 import com.flick.flickwave.core.designsystem.components.FormatBadge
+import com.flick.flickwave.core.designsystem.components.GlassDialog
+import com.flick.flickwave.core.designsystem.components.GlassTextField
 import com.flick.flickwave.core.designsystem.components.PlayingEqualizerBars
 import com.flick.flickwave.core.designsystem.components.springPress
 import com.flick.flickwave.core.designsystem.glass.Haptic
@@ -241,39 +239,19 @@ fun PlaylistNameDialog(
 ) {
     var name by remember { mutableStateOf(initialName) }
 
-    AlertDialog(
+    GlassDialog(
+        title = title,
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text(title, color = MaterialTheme.colorScheme.onSurface) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                placeholder = { Text("Playlist name", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = FlickColors.CrimsonBright,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                    cursorColor = FlickColors.CrimsonBright,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
+        confirmLabel = confirmLabel,
+        confirmEnabled = name.isNotBlank(),
+        onConfirm = {
+            if (name.isNotBlank()) onConfirm(name.trim())
         },
-        confirmButton = {
-            TextButton(
-                onClick = { if (name.isNotBlank()) onConfirm(name.trim()) },
-                enabled = name.isNotBlank(),
-            ) {
-                Text(confirmLabel, color = FlickColors.CrimsonBright)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-    )
+    ) {
+        GlassTextField(
+            value = name,
+            onValueChange = { name = it },
+            placeholder = "Playlist name",
+        )
+    }
 }

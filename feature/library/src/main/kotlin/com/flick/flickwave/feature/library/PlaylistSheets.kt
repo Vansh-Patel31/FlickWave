@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flick.flickwave.core.designsystem.components.ArtworkThumb
 import com.flick.flickwave.core.designsystem.components.DurationFormatter
+import com.flick.flickwave.core.designsystem.components.GlassDialog
 import com.flick.flickwave.core.designsystem.components.GlassPill
 import com.flick.flickwave.core.designsystem.components.springPress
 import com.flick.flickwave.core.designsystem.glass.Haptic
@@ -656,26 +656,16 @@ fun DeletePlaylistDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    GlassDialog(
+        title = "Delete Playlist?",
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text("Delete Playlist?", color = MaterialTheme.colorScheme.onSurface) },
-        text = {
-            Text(
-                "\"$playlistName\" will be removed from FlickWave. Your audio files stay untouched on your device.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text("Delete", color = FlickColors.CrimsonBright)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-    )
+        confirmLabel = "Delete",
+        onConfirm = onConfirm,
+    ) {
+        Text(
+            "\"$playlistName\" will be removed from FlickWave. Your audio files stay untouched on your device.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

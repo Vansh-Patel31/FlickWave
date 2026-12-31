@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.flick.flickwave.core.designsystem.components.flickGlass
 import com.flick.flickwave.core.designsystem.floatingtabbar.FloatingTabBar
 import com.flick.flickwave.core.designsystem.floatingtabbar.FloatingTabBarDefaults
@@ -33,7 +35,6 @@ import com.flick.flickwave.core.designsystem.glass.NAV_BAR_GUTTER
 import com.flick.flickwave.core.designsystem.glass.NAV_BAR_LIFT
 import com.flick.flickwave.core.designsystem.glass.PILL_INSET
 import com.flick.flickwave.core.designsystem.glass.TAB_ICON_LABEL_GAP
-import com.flick.flickwave.core.designsystem.glass.TAB_ICON_SIZE
 import com.flick.flickwave.core.designsystem.glass.TAB_VERTICAL_PADDING
 import com.flick.flickwave.core.designsystem.glass.floatingBarInsets
 import com.flick.flickwave.core.designsystem.glass.glassContentColor
@@ -41,17 +42,15 @@ import com.flick.flickwave.core.designsystem.glass.glassIndicatorColor
 import com.flick.flickwave.core.designsystem.glass.isGlassSupported
 import com.flick.flickwave.core.designsystem.glass.liquidGlass
 import com.flick.flickwave.core.designsystem.glass.rememberHaptics
-import com.flick.flickwave.core.designsystem.glass.tabLabelStyle
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import dev.chrisbanes.haze.HazeState
 
 /**
- * Verbatim BitChord optical Liquid Glass floating navigation bar (GPL-3.0),
+ * Verbatim BitChord optical Liquid Glass 5-tab floating navigation bar (GPL-3.0),
  * powered by the vendored Kyant0/backdrop AGSL refraction & lens engine and
  * FloatingTabBar + GlassSelectionPill spring physics.
  *
- * Adapted solely to FlickWave's 4 tabs (Home, Library, Search, Settings)
- * and FlickWave Crimson active accent (#FA243C).
+ * Order: Home | Library | Playlists (center) | Search | Settings
  */
 @Composable
 fun GlassBottomNavBar(
@@ -65,6 +64,7 @@ fun GlassBottomNavBar(
         listOf(
             RootTab.HOME to Icons.Rounded.Home,
             RootTab.LIBRARY to Icons.Rounded.LibraryMusic,
+            RootTab.PLAYLISTS to Icons.AutoMirrored.Rounded.QueueMusic,
             RootTab.SEARCH to Icons.Rounded.Search,
             RootTab.SETTINGS to Icons.Rounded.Settings,
         )
@@ -74,7 +74,7 @@ fun GlassBottomNavBar(
     val useOpticalGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val baseContentColor = glassContentColor()
     val selectedColor = FlickColors.CrimsonBright
-    val unselectedColor = baseContentColor.copy(alpha = 0.65f)
+    val unselectedColor = baseContentColor.copy(alpha = 0.64f)
     val haptics = rememberHaptics()
     val currentOnSelectTab = rememberUpdatedState(onSelectTab)
     val scrollConnection = rememberFloatingTabBarScrollConnection(
@@ -82,7 +82,6 @@ fun GlassBottomNavBar(
         inlineBehavior = FloatingTabBarInlineBehavior.Never,
     )
 
-    // Factory per FloatingTabBar contract so every surface keeps its own shape-outline cache.
     val fallbackSurface = MaterialTheme.colorScheme.surface
     val glassSurface: @Composable () -> Modifier = {
         if (useOpticalGlass) {
@@ -145,16 +144,20 @@ fun GlassBottomNavBar(
                     imageVector = iconVector,
                     contentDescription = tab.label,
                     tint = tint,
-                    modifier = Modifier.size(TAB_ICON_SIZE),
+                    modifier = Modifier.size(24.dp),
                 )
             }
             val title = @Composable {
                 Text(
                     text = tab.label,
-                    style = tabLabelStyle(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.5.sp,
+                        letterSpacing = 0.1.sp,
+                    ),
                     color = tint,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
                     modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
                 )
             }

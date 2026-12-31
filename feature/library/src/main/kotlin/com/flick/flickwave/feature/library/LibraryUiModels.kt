@@ -12,16 +12,17 @@ import com.flick.flickwave.core.model.Song
 enum class RootTab(val label: String) {
     HOME("Home"),
     LIBRARY("Library"),
+    PLAYLISTS("Playlists"),
     SEARCH("Search"),
     SETTINGS("Settings"),
 }
 
 enum class LibrarySection(val label: String) {
+    PLAYLISTS("Playlists"),
     SONGS("Songs"),
     ALBUMS("Albums"),
     ARTISTS("Artists"),
     FOLDERS("Folders"),
-    PLAYLISTS("Playlists"),
 }
 
 sealed interface DetailTarget {

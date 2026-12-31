@@ -1,37 +1,44 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" alt="FlickWave Logo" width="128" />
+<img src="docs/assets/logo.png" alt="FlickWave Logo" width="120" />
 
 # FlickWave
 
-**A 100% free, ad-free, offline-first open-source Android music player crafted with Obsidian Pure Liquid Glass.**
+**A 100% free, ad-free, offline-first Android music player crafted with optical Liquid Glass.**
 
-[![Version](https://img.shields.io/badge/Version-v2.6.3-E50914?style=flat-square)](https://github.com/Vansh-Patel31/FlickWave/releases)
+[![Version](https://img.shields.io/badge/Version-v2.6.3-E50914?style=flat-square)](https://github.com/Vansh-Patel31/FlickWave/releases/latest)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.3.10-E50914?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-BOM_2026.06.01-121216?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
 [![Media3](https://img.shields.io/badge/Media3-1.10.2-121216?style=flat-square)](https://developer.android.com/media/media3)
-[![API](https://img.shields.io/badge/API-26%2B-E50914?style=flat-square)](https://android.com)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-121216?style=flat-square)](LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/Vansh-Patel31/FlickWave/android-ci.yml?style=flat-square&label=CI)](https://github.com/Vansh-Patel31/FlickWave/actions)
+[![Android](https://img.shields.io/badge/Android-8.0%2B_(API_26%2B)-E50914?style=flat-square&logo=android&logoColor=white)](https://android.com)
+[![License: GPL v3](https://img.shields.io/badge/License-GPL--3.0-121216?style=flat-square)](LICENSE)
+[![GitHub Actions](https://img.shields.io/github/actions/workflow/status/Vansh-Patel31/FlickWave/android-ci.yml?style=flat-square&label=CI)](https://github.com/Vansh-Patel31/FlickWave/actions)
 
 </div>
 
 ---
 
-## Why FlickWave?
+## Download
 
-FlickWave is built for everyday listeners who own their local music — MP3, FLAC, WAV, AAC, M4A, OGG, and OPUS — and want a crisp, distraction-free player without subscriptions, ads, logins, or clutter.
+Grab the latest signed release APK directly from GitHub:
 
-- **Optical Liquid Glass UI & Motion** — Pure Black (`#000000`) + Crimson (`#FA243C` / `#E50914`) with real AGSL `RuntimeShader` optical refraction, dispersion, directional highlights, and lifted refractive **GlassSelectionPill** floating bottom nav bar (drag-scrubbing, haptic ticks, acceleration squash & spring settle), matching optical glass mini-player, borderless wide album artwork, staggered `'F'` soundwave cold-launch animation, and dark high-contrast Palette tinting on Now Playing. *(Zero purple, violet, or magenta.)*
-- **OnePlus-Style Smart Audio Filtering** — Strictly ignores ringtones, alarms, notifications, podcasts, clips under 30s (configurable: `Off` / `15s` / `30s` / `60s`), `<100 KB` snippets, call recordings, and WhatsApp/Telegram voice notes automatically.
-- **Rock-Solid Offline Playback (Jetpack Media3)** — `MediaSessionService` + ExoPlayer with gapless playback, AudioFocus, BecomingNoisy handling, lock-screen artwork, Bluetooth controls, and atomic queue restore.
-- **5-Band Hardware AudioFX EQ & BassBoost** — Dynamic `Equalizer` + `BassBoost` bound safely to ExoPlayer's `audioSessionId`, with presets and DataStore persistence.
-- **Sleep Timer with Smooth Fade-Out** — `15m`, `30m`, `45m`, `60m`, and `End of Track` with a smooth 5-second volume fade-out and automatic volume restore on resume.
-- **Keyless Synced Lyrics (LRCLIB + Offline Cache)** — Offline-first lookup: Room cache → local `.lrc` sidecar → free keyless [lrclib.net](https://lrclib.net) API. Karaoke auto-scroll, blurred inactive lines, and tap-to-seek.
-- **Offline "FlickWave Wrapped"** — Real Room DB listening stats (`This Month`, `Last 90 Days`, `All Time`), Top 5 Songs & Artists, 24-hour listening rhythm, and a `1080×1920` dark-mode PNG ShareSheet card.
-- **Jetpack Glance Home-Screen Widget** — Reactive Obsidian + Crimson playback widget with Prev / Play-Pause / Next controls and zero polling battery drain.
+**[Download FlickWave v2.6.3 → Releases](https://github.com/Vansh-Patel31/FlickWave/releases/latest)**
 
-> **Privacy First:** `INTERNET` permission is used **solely** for optional keyless LRCLIB lyrics lookup. Zero telemetry, zero analytics, zero accounts, zero ads.
+1. Download `app-release.apk` on your Android phone (Android 8.0 / API 26 or newer).
+2. Open the file, allow *"Install unknown apps"* if prompted, and enjoy offline music with zero ads.
+
+---
+
+## Key Features (`v2.6.3`)
+
+- **Optical Liquid Glass 5-Tab Navbar & Unified Glass UI** — Drag-scrubbable 5-tab floating navbar (`Home | Library | Playlists | Search | Settings`) powered by AGSL `RuntimeShader` refraction, dispersion, and a lifted spring-animated selection lens, paired with a matching optical glass mini-player and custom frosted `GlassContextMenu` / `GlassDialog` popups everywhere.
+- **Full Dark (Obsidian) & Light (White) + System Modes** — Crisp pure-black Dark mode (`#000000`), airy White Light mode (`#F8F8FA` / `#FFFFFF`), and automatic System sync with Crimson (`#E50914` / `#FA243C`) accent and dynamic system bar contrast.
+- **Smart Audio Filtering** — Automatically hides call recordings, WhatsApp/Telegram voice notes, system ringtones/alarms, and clips under `30s` / `100 KB` (configurable duration threshold & one-tap folder hide/unhide controls).
+- **Offline-First Media3 Engine** — `MediaSessionService` + ExoPlayer with background & gapless playback, AudioFocus, BecomingNoisy handling, lock-screen/Bluetooth controls, 5-band hardware **Equalizer + BassBoost**, **Sleep Timer** with 5s smooth fade-out, and a **Stop Playback on Swipe Away** toggle.
+- **Custom Playlists & Fluid Gestures** — Full offline Room DB Playlist CRUD (2×2 collage covers, `+ New Playlist` inline inside *Add to Playlist*, searchable multi-select `+ Add Songs`), swipe-right to queue (`Play Next`) on song rows, axis-locked Mini-Player gestures (swipe left/right to skip, swipe up to expand), horizontal artwork swipe-to-skip, double-tap heart burst, interactive drag-down Now Playing dismiss, and crisp tactile haptics.
+- **Keyless Live Synced Lyrics** — Free `lrclib.net` integration + local `.lrc` sidecar support + permanent Room offline cache with glowing auto-scroll karaoke view and tap-to-seek.
+- **Offline "FlickWave Wrapped"** — Private local listening stats (`This Month`, `Last 90 Days`, `All Time`), Top 5 Songs & Artists, 24-hour listening rhythm, and a `1080×1920` Canvas PNG share card.
+- **Jetpack Glance Home-Screen Widget** — Reactive widget displaying artwork, title, artist, and Prev / Play-Pause / Next controls with zero polling drain.
 
 ---
 
@@ -68,27 +75,44 @@ graph TD
     FS --> CD
     FS --> CMO
 
+    FST --> CDS
+    FST --> CD
+    FST --> CM
+    FST --> CMO
+
     CD --> CMO
     CM --> CMO
     CM --> CD
     CDS --> CMO
 ```
 
+### Tech Stack
+
+| Layer | Technology |
+|-------|------------|
+| **Language & UI** | Kotlin `2.3.10`, Jetpack Compose (BOM `2026.06.01`), Material 3 |
+| **Glass Engine** | Vendored `Kyant0/backdrop` AGSL `RuntimeShader` + Compose Haze `1.6.10` fallback |
+| **Playback & AudioFX** | Jetpack Media3 `1.10.2` (`ExoPlayer` + `MediaSessionService`), `Equalizer`, `BassBoost` |
+| **Data & Offline Cache** | `MediaStore`, Room `2.8.5`, DataStore Preferences `1.2.1` |
+| **Networking (Lyrics Only)** | Ktor Client `3.5.2` (OkHttp) → keyless `lrclib.net` |
+| **DI, Images & Widget** | Hilt `2.60.1`, Coil 3 (`3.0.4`), Palette KTX, Jetpack Glance `1.2.0` |
+
 ---
 
-## Screenshots
+## Privacy & Permissions
 
-Real device captures can be added to `docs/screenshots/` for:
-- Home & Floating Glass Mini-Player (`Home`)
-- Library Tabs, Albums Grid & Smart Folders (`Library`)
-- Full-Screen Dynamic Now Playing (`Now Playing`)
-- Live Synced Karaoke Lyrics (`Lyrics`)
-- Offline FlickWave Wrapped & Shareable Card (`Wrapped`)
-- Home-Screen Jetpack Glance Widget (`Widget`)
+FlickWave is **100% offline-first** — zero ads, zero accounts, zero analytics, zero telemetry.
+
+| Permission | Purpose |
+|------------|---------|
+| `READ_MEDIA_AUDIO` *(API 33+)* / `READ_EXTERNAL_STORAGE` *(API 26–32)* | Index and play local audio files stored on your device. |
+| `POST_NOTIFICATIONS` *(API 33+, optional)* | Display lock-screen and notification shade media controls. |
+| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Keep audio playing smoothly in the background. |
+| `INTERNET` *(optional use)* | Used **solely** for fetching keyless synced lyrics from `lrclib.net`. All other features work 100% offline. |
 
 ---
 
-## Build & Run
+## Build from Source
 
 ```bash
 git clone https://github.com/Vansh-Patel31/FlickWave.git
@@ -98,24 +122,30 @@ cd FlickWave
 
 Requirements: **JDK 21**, **Android SDK 36**, **Gradle 9.6.0** (bundled via wrapper).
 
-- **Release Build (`v2.6.3`):** R8-shrunk + resource-shrunk signed APK with full keep rules in `app/proguard-rules.pro`.
-- **Optional Release Signing:** Create a gitignored `keystore.properties` in the project root:
+For signed release builds, create a gitignored `keystore.properties` in the project root:
+
 ```properties
 storeFile=path/to/release.keystore
 storePassword=...
 keyAlias=...
 keyPassword=...
 ```
+
 If absent (e.g., on forks or CI), Gradle safely builds an unsigned release artifact without failing.
 
 ---
 
-## License & Credits
+## Credits & License
 
-FlickWave is open-source under the **[GNU General Public License v3.0](LICENSE)**.
+FlickWave is free and open-source under the **[GNU General Public License v3.0](LICENSE)**.
 
-- **Author:** Vansh Patel — [GitHub](https://github.com/Vansh-Patel31) · [Instagram](https://instagram.com/Vansh._.patel31) · [X (Twitter)](https://x.com/FlickForReal69)
-- **Optical Liquid Glass Engine & Floating Tab Bar:** Ported from [BitChord](https://github.com/TeamBitChord/BitChord) (`@kushagrasinghx`, GPL-3.0), including vendored [Kyant0/backdrop](https://github.com/Kyant0/backdrop) (Apache-2.0) AGSL shaders, [Echo-Music](https://github.com/EchoMusicApp/Echo-Music) `Modifier.liquidGlass` glue (GPL-3.0), [compose-floating-tab-bar](https://github.com/elyesmansour/compose-floating-tab-bar) (Apache-2.0), and `liquid_glass_easy` pill physics (MIT). FlickWave keeps its own unique pure-black 4-tab layout, smart filtering engine, and Wrapped cards.
-- **Synced Lyrics:** Powered by the free, keyless [LRCLIB](https://lrclib.net) API.
+- **Liquid Glass Navbar & Optical Refraction:** Adapted from **[BitChord](https://github.com/TeamBitChord/BitChord)** (`@kushagrasinghx`, GPL-3.0), including vendored **[Kyant0/backdrop](https://github.com/Kyant0/backdrop)** (Apache-2.0), **[Echo-Music](https://github.com/EchoMusicApp/Echo-Music)** (GPL-3.0), **[compose-floating-tab-bar](https://github.com/elyesmansour/compose-floating-tab-bar)** (Apache-2.0), and `liquid_glass_easy` pill physics (MIT).
+- **Synced Lyrics:** Powered by the free, keyless **[LRCLIB](https://lrclib.net)** API.
 
 See [NOTICE](NOTICE) and [CONTRIBUTING.md](CONTRIBUTING.md) for full details.
+
+---
+
+## Author
+
+**Vansh Patel** — [GitHub](https://github.com/Vansh-Patel31) · [Instagram](https://instagram.com/Vansh._.patel31) · [X (Twitter)](https://x.com/FlickForReal69)

@@ -159,7 +159,7 @@ fun FlickWaveShellScreen(
     val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     var selectedTab by remember { mutableStateOf(RootTab.HOME) }
-    var librarySection by remember { mutableStateOf(LibrarySection.SONGS) }
+    var librarySection by remember { mutableStateOf(LibrarySection.PLAYLISTS) }
     var activeDetail by remember { mutableStateOf<DetailTarget?>(null) }
 
     var showNowPlaying by remember { mutableStateOf(false) }
@@ -273,7 +273,7 @@ fun FlickWaveShellScreen(
                                 activeDetail = DetailTarget.AlbumDetail(album)
                             },
                             onOpenFavorites = {
-                                selectedTab = RootTab.LIBRARY
+                                selectedTab = RootTab.PLAYLISTS
                                 librarySection = LibrarySection.PLAYLISTS
                                 activeDetail = DetailTarget.FavoritesDetail
                             },
@@ -283,9 +283,9 @@ fun FlickWaveShellScreen(
                             onOpenTrackActions = { song -> actionTargetSong = song to null },
                         )
 
-                        RootTab.LIBRARY -> LibraryTab(
+                        RootTab.LIBRARY, RootTab.PLAYLISTS -> LibraryTab(
                             state = uiState,
-                            selectedSection = librarySection,
+                            selectedSection = if (tab == RootTab.PLAYLISTS) LibrarySection.PLAYLISTS else librarySection,
                             activeDetail = activeDetail,
                             detailSongs = detailSongs,
                             activeSongId = playbackState.currentSong?.id,
@@ -329,6 +329,7 @@ fun FlickWaveShellScreen(
                                 onRemoveSongFromPlaylist(playlistId, songId)
                                 showToast("Removed from playlist")
                             },
+                            playlistsOnlyMode = tab == RootTab.PLAYLISTS,
                         )
 
                         RootTab.SEARCH -> SearchTab(
@@ -435,7 +436,9 @@ fun FlickWaveShellScreen(
                     blurRadius = blurRadius,
                     onSelectTab = { tab ->
                         selectedTab = tab
-                        if (tab != RootTab.LIBRARY) {
+                        if (tab != RootTab.LIBRARY && tab != RootTab.PLAYLISTS) {
+                            activeDetail = null
+                        } else if (tab == RootTab.PLAYLISTS) {
                             activeDetail = null
                         }
                     },

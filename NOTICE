@@ -16,16 +16,13 @@ THIRD-PARTY & UPSTREAM ATTRIBUTIONS
 -------------------------------------------------------------------------------
 
 1. BitChord — https://github.com/TeamBitChord/BitChord (GNU GPL v3.0)
-   (Previously https://github.com/kushagrasinghx/BitChord)
    Copyright (C) Kushagra Singh (@kushagrasinghx) and BitChord contributors.
-   FlickWave ports BitChord's optical Liquid Glass integration (LiquidGlass.kt)
-   and FloatingTabBar / GlassSelectionPill navigation bar into :core:designsystem,
-   adapted for FlickWave's 4 tabs and Crimson accent.
-   FlickWave maintains its own original home/library/search/settings layouts,
-   smart audio filtering engine, lyrics view, and Wrapped cards.
+   Liquid Glass floating navigation bar (FloatingTabBar / GlassSelectionPill)
+   and optical refraction integration (LiquidGlass.kt) adapted for FlickWave's
+   5-tab layout and Crimson accent.
    No YouTube Music scraping, InnerTube code, or proprietary fonts are included.
 
-2. Kyant0/backdrop — https://github.com/Kyant0/backdrop (Apache License 2.0)
+2. AndroidLiquidGlass / Kyant0/backdrop — https://github.com/Kyant0/backdrop (Apache License 2.0)
    Copyright (C) 2025 Kyant / Kyant0.
    Vendored as source under com.flick.flickwave.core.designsystem.backdrop
    for AGSL RuntimeShader refraction, dispersion, highlight, and shadow effects
@@ -48,6 +45,7 @@ THIRD-PARTY & UPSTREAM ATTRIBUTIONS
 6. LRCLIB — https://lrclib.net
    Free, keyless public synced-lyrics API used solely for optional lyrics lookup.
 
-7. Open-Source Libraries
-   - Jetpack Compose, Material 3, Media3, Room, DataStore, Glance, Palette
-   - Hilt (Dagger), Coil 3, Ktor Client, Compose Haze (Chris Banes)
+7. Key Open-Source Libraries
+   - Jetpack Compose, Material 3, Jetpack Media3 (ExoPlayer + MediaSessionService)
+   - Room Database, DataStore Preferences, Jetpack Glance, AndroidX Palette KTX
+   - Hilt (Dagger), Coil 3, Ktor Client (OkHttp), Compose Haze (Chris Banes)

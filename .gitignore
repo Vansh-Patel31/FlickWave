@@ -53,8 +53,9 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
-# Misc editor temp files
+# Misc editor & reference temp files
 *.swp
 *.swo
 *~
 .vscode/
+_ref_bitchord/
