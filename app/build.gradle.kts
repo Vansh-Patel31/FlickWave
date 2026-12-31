@@ -104,3 +104,18 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
 }
+
+val copyReleaseApk = tasks.register("copyReleaseApk") {
+    val srcApk = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+    val dstApk = layout.buildDirectory.file("outputs/apk/release/FlickWave.apk")
+    doLast {
+        val src = srcApk.get().asFile
+        if (src.exists()) {
+            src.copyTo(dstApk.get().asFile, overwrite = true)
+        }
+    }
+}
+
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    finalizedBy(copyReleaseApk)
+}
