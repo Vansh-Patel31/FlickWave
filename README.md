@@ -24,7 +24,7 @@ Grab the latest signed release APK directly from GitHub:
 
 **[Download FlickWave v2.6.3 → Releases](https://github.com/Vansh-Patel31/FlickWave/releases/latest)**
 
-1. Download `app-release.apk` on your Android phone (Android 8.0 / API 26 or newer).
+1. Download `FlickWave.apk` on your Android phone (Android 8.0 / API 26 or newer).
 2. Open the file, allow *"Install unknown apps"* if prompted, and enjoy offline music with zero ads.
 
 ---
