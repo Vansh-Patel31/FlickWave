@@ -23,8 +23,8 @@ android {
         applicationId = "com.flick.flickwave"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "2.6"
+        versionCode = 263
+        versionName = "2.6.3"
     }
 
     signingConfigs {

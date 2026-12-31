@@ -54,7 +54,8 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            FlickWaveTheme {
+            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+            FlickWaveTheme(themeMode = themeMode) {
                 var hasPermission by remember {
                     mutableStateOf(
                         ContextCompat.checkSelfPermission(this, audioPermission) ==
@@ -155,10 +156,13 @@ class MainActivity : ComponentActivity() {
                             onRenamePlaylist = viewModel::renamePlaylist,
                             onDeletePlaylist = viewModel::deletePlaylist,
                             onAddSongToPlaylist = viewModel::addSongToPlaylist,
+                            onAddSongsToPlaylist = viewModel::addSongsToPlaylist,
+                            onCreatePlaylistAndAddSong = viewModel::createPlaylistAndAddSong,
                             onRemoveSongFromPlaylist = viewModel::removeSongFromPlaylist,
                             onToggleFolderExcluded = viewModel::toggleFolderExcluded,
                             onSelectMinDuration = viewModel::setMinTrackDurationSec,
                             onToggleSmartFilter = viewModel::setFilterCallRecordings,
+                            onSelectThemeMode = viewModel::setThemeMode,
                             onBlurIntensityChange = viewModel::setBlurIntensity,
                             onToggleGapless = viewModel::setGaplessPlayback,
                             onToggleStopOnSwipeAway = viewModel::setStopOnSwipeAway,

@@ -10,8 +10,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,9 +48,11 @@ import kotlinx.coroutines.delay
 
 /**
  * Lightweight GPU-accelerated spring press feedback (scales cleanly on touch without relayout).
+ * Observes pointer down/up on [PointerEventPass.Initial] without consuming events so it
+ * never conflicts with [clickable], [IconButton], or swipe gestures.
  */
 fun Modifier.springPress(
-    pressedScale: Float = 0.94f,
+    pressedScale: Float = 0.92f,
     interactionSource: MutableInteractionSource? = null,
 ): Modifier = composed {
     if (interactionSource != null) {
@@ -79,19 +83,19 @@ fun Modifier.springPress(
             scaleX = scale
             scaleY = scale
         }.pointerInput(Unit) {
-            detectTapGestures(
-                onPress = {
-                    pressed = true
-                    tryAwaitRelease()
-                    pressed = false
-                },
-            )
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                pressed = true
+                waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                pressed = false
+            }
         }
     }
 }
 
 /**
  * Compact 3-bar crimson audio equalizer animation shown beside the currently playing track.
+ * Smoothly settles at low bars when [isPlaying] becomes false.
  */
 @Composable
 fun PlayingEqualizerBars(
@@ -101,7 +105,7 @@ fun PlayingEqualizerBars(
     height: Dp = 16.dp,
 ) {
     val transition = rememberInfiniteTransition(label = "eqBars")
-    val bar1 by transition.animateFloat(
+    val bar1Wave by transition.animateFloat(
         initialValue = 0.25f,
         targetValue = 0.95f,
         animationSpec = infiniteRepeatable(
@@ -110,7 +114,7 @@ fun PlayingEqualizerBars(
         ),
         label = "eqBar1",
     )
-    val bar2 by transition.animateFloat(
+    val bar2Wave by transition.animateFloat(
         initialValue = 0.92f,
         targetValue = 0.30f,
         animationSpec = infiniteRepeatable(
@@ -119,7 +123,7 @@ fun PlayingEqualizerBars(
         ),
         label = "eqBar2",
     )
-    val bar3 by transition.animateFloat(
+    val bar3Wave by transition.animateFloat(
         initialValue = 0.35f,
         targetValue = 0.85f,
         animationSpec = infiniteRepeatable(
@@ -129,16 +133,22 @@ fun PlayingEqualizerBars(
         label = "eqBar3",
     )
 
+    val playWeight by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0f,
+        animationSpec = tween(durationMillis = 220),
+        label = "eqPlayWeight",
+    )
+
+    val f1 = 0.26f + (bar1Wave - 0.26f) * playWeight
+    val f2 = 0.34f + (bar2Wave - 0.34f) * playWeight
+    val f3 = 0.22f + (bar3Wave - 0.22f) * playWeight
+
     Row(
         modifier = modifier.height(height),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        listOf(
-            if (isPlaying) bar1 else 0.35f,
-            if (isPlaying) bar2 else 0.55f,
-            if (isPlaying) bar3 else 0.28f,
-        ).forEach { fraction ->
+        listOf(f1, f2, f3).forEach { fraction ->
             Box(
                 modifier = Modifier
                     .width(3.dp)
@@ -151,7 +161,7 @@ fun PlayingEqualizerBars(
 }
 
 /**
- * Spring-bouncing Favorite heart toggle icon.
+ * Spring-bouncing Favorite heart toggle icon with overshoot pop when liked.
  */
 @Composable
 fun BouncyFavoriteIcon(
@@ -172,12 +182,12 @@ fun BouncyFavoriteIcon(
 
     LaunchedEffect(isFavorite) {
         if (isFavorite) {
-            targetScale = 1.28f
-            delay(130L)
+            targetScale = 1.32f
+            delay(125L)
             targetScale = 1f
         } else {
-            targetScale = 0.88f
-            delay(90L)
+            targetScale = 0.86f
+            delay(85L)
             targetScale = 1f
         }
     }

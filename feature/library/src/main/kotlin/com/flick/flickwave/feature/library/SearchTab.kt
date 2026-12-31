@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,8 +32,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.flick.flickwave.core.designsystem.components.ArtworkThumb
 import com.flick.flickwave.core.designsystem.components.GlassPill
 import com.flick.flickwave.core.designsystem.components.GlassSurface
@@ -46,6 +48,7 @@ import com.flick.flickwave.core.model.Song
 fun SearchTab(
     state: LibraryUiState,
     activeSongId: Long?,
+    isPlaying: Boolean,
     bottomPadding: PaddingValues,
     onSearchQueryChange: (String) -> Unit,
     onSongClick: (List<Song>, Int) -> Unit,
@@ -53,7 +56,7 @@ fun SearchTab(
     onArtistClick: (Artist) -> Unit,
     onToggleFavorite: (Long) -> Unit,
     onPlayNext: (Song) -> Unit,
-    onAddToPlaylist: (Long, Long) -> Unit,
+    onOpenTrackActions: (Song) -> Unit,
 ) {
     val q = state.searchQuery.trim().lowercase()
     val matchingSongs = if (q.isEmpty()) emptyList() else state.songs.filter {
@@ -72,24 +75,27 @@ fun SearchTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(FlickColors.Obsidian),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Text(
             text = "Search",
-            style = MaterialTheme.typography.headlineLarge,
-            color = FlickColors.TextPrimary,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            style = MaterialTheme.typography.headlineLarge.copy(
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.7).sp,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
         )
 
-        // Floating glass search input
+        // Wide clean glass search bar (14.dp radius, zero heavy outer border)
         GlassSurface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            hazeState = null,
-            shape = RoundedCornerShape(18.dp),
-            baseColor = FlickColors.ElevatedSurface,
-            tintAlpha = 0.88f,
+                .padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(14.dp),
+            baseColor = MaterialTheme.colorScheme.surface,
+            tintAlpha = 0.96f,
         ) {
             OutlinedTextField(
                 value = state.searchQuery,
@@ -97,8 +103,8 @@ fun SearchTab(
                 placeholder = {
                     Text(
                         "Songs, albums, artists or format…",
-                        color = FlickColors.TextSecondary,
-                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
                     )
                 },
                 leadingIcon = {
@@ -107,7 +113,7 @@ fun SearchTab(
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
                         IconButton(onClick = { onSearchQueryChange("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = FlickColors.TextSecondary)
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
@@ -115,33 +121,36 @@ fun SearchTab(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    focusedTextColor = FlickColors.TextPrimary,
-                    unfocusedTextColor = FlickColors.TextPrimary,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                     cursorColor = FlickColors.CrimsonBright,
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
 
-        // Quick format filter pills
+        // Slim format pills
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf("FLAC", "MP3", "WAV", "M4A", "OGG", "OPUS").forEach { format ->
                 val active = q.equals(format, ignoreCase = true)
                 GlassPill(
-                    baseColor = if (active) FlickColors.Crimson else FlickColors.CardSurface,
-                    tintAlpha = 0.72f,
+                    baseColor = if (active) FlickColors.CrimsonBright else MaterialTheme.colorScheme.surfaceVariant,
+                    tintAlpha = if (active) 0.22f else 0.78f,
                     onClick = { onSearchQueryChange(if (active) "" else format) },
                 ) {
                     Text(
                         text = format,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (active) FlickColors.TextPrimary else FlickColors.TextSecondary,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.5.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = if (active) FlickColors.CrimsonBright else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                     )
                 }
@@ -157,19 +166,19 @@ fun SearchTab(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 48.dp),
+                            .padding(horizontal = 24.dp, vertical = 56.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
                             text = "Search your offline collection",
                             style = MaterialTheme.typography.titleLarge,
-                            color = FlickColors.TextPrimary,
+                            color = MaterialTheme.colorScheme.onBackground,
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Find songs, albums, artists, or tap a format pill like FLAC above.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = FlickColors.TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -185,37 +194,53 @@ fun SearchTab(
                         SongListRow(
                             song = song,
                             isActive = song.id == activeSongId,
-                            playlists = state.playlists,
+                            isPlaying = song.id == activeSongId && isPlaying,
                             onClick = { onSongClick(matchingSongs, index) },
                             onToggleFavorite = { onToggleFavorite(song.id) },
                             onPlayNext = { onPlayNext(song) },
-                            onAddToPlaylist = { pid -> onAddToPlaylist(pid, song.id) },
+                            onOpenActions = { onOpenTrackActions(song) },
+                            modifier = Modifier.animateItem(),
                         )
+                        if (index < matchingSongs.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 78.dp, end = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                            )
+                        }
                     }
                 }
                 if (matchingAlbums.isNotEmpty()) {
                     item {
                         SearchSectionLabel("Albums (${matchingAlbums.size})")
                     }
-                    items(items = matchingAlbums, key = { "sra_${it.id}" }) { album ->
+                    itemsIndexed(items = matchingAlbums, key = { _, it -> "sra_${it.id}" }) { index, album ->
                         Row(
                             modifier = Modifier
+                                .animateItem()
                                 .fillMaxWidth()
                                 .clickable { onAlbumClick(album) }
-                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             ArtworkThumb(
                                 artUri = album.artUri,
                                 contentDescription = album.title,
                                 cornerRadius = 10.dp,
-                                modifier = Modifier.size(46.dp),
+                                modifier = Modifier.size(48.dp),
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
-                                Text(album.title, style = MaterialTheme.typography.titleMedium, color = FlickColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(album.artist, style = MaterialTheme.typography.bodyMedium, color = FlickColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(album.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(album.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
+                        }
+                        if (index < matchingAlbums.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 76.dp, end = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                            )
                         }
                     }
                 }
@@ -223,18 +248,26 @@ fun SearchTab(
                     item {
                         SearchSectionLabel("Artists (${matchingArtists.size})")
                     }
-                    items(items = matchingArtists, key = { "srart_${it.name}" }) { artist ->
+                    itemsIndexed(items = matchingArtists, key = { _, it -> "srart_${it.name}" }) { index, artist ->
                         Row(
                             modifier = Modifier
+                                .animateItem()
                                 .fillMaxWidth()
                                 .clickable { onArtistClick(artist) }
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column {
-                                Text(artist.name, style = MaterialTheme.typography.titleMedium, color = FlickColors.TextPrimary)
-                                Text("${artist.songCount} tracks · ${artist.albumCount} albums", style = MaterialTheme.typography.bodyMedium, color = FlickColors.TextSecondary)
+                                Text(artist.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                                Text("${artist.songCount} tracks · ${artist.albumCount} albums", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                        }
+                        if (index < matchingArtists.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                            )
                         }
                     }
                 }
@@ -243,12 +276,12 @@ fun SearchTab(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 48.dp),
+                                .padding(horizontal = 24.dp, vertical = 56.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text("No matches found", style = MaterialTheme.typography.titleLarge, color = FlickColors.TextPrimary)
+                            Text("No matches found", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text("Try another keyword or check Library > Folders.", style = MaterialTheme.typography.bodyMedium, color = FlickColors.TextSecondary)
+                            Text("Try another keyword or check Library > Folders.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -261,8 +294,11 @@ fun SearchTab(
 private fun SearchSectionLabel(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        ),
         color = FlickColors.CrimsonBright,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
     )
 }

@@ -2,6 +2,7 @@ package com.flick.flickwave.feature.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,14 +19,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,14 +35,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.flick.flickwave.core.designsystem.components.ArtworkThumb
 import com.flick.flickwave.core.designsystem.components.DurationFormatter
 import com.flick.flickwave.core.designsystem.components.FlickWaveBrandMark
-import com.flick.flickwave.core.designsystem.components.GlassCard
 import com.flick.flickwave.core.designsystem.components.GlassIconButton
 import com.flick.flickwave.core.designsystem.components.GlassPill
 import com.flick.flickwave.core.designsystem.components.springPress
@@ -53,6 +56,7 @@ import com.flick.flickwave.core.model.Song
 fun HomeTab(
     state: LibraryUiState,
     activeSongId: Long?,
+    isPlaying: Boolean,
     bottomPadding: PaddingValues,
     onRefresh: () -> Unit,
     onOpenWrapped: () -> Unit,
@@ -62,46 +66,39 @@ fun HomeTab(
     onSongClick: (List<Song>, Int) -> Unit,
     onToggleFavorite: (Long) -> Unit,
     onPlayNext: (Song) -> Unit,
-    onAddToPlaylist: (Long, Long) -> Unit,
+    onOpenTrackActions: (Song) -> Unit,
 ) {
     val isScanning = state.scanState is ScanState.Scanning
-    val recentOrQuickPicks = state.recentlyPlayedSongs.ifEmpty { state.songs.take(8) }
-    val recentTitle = if (state.recentlyPlayedSongs.isNotEmpty()) "Recently Played" else "Ready to Play"
+    val recentOrQuickPicks = state.recentlyPlayedSongs.ifEmpty { state.songs.take(12) }
+    val recentTitle = if (state.recentlyPlayedSongs.isNotEmpty()) "Jump Back In" else "Ready to Play"
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF190C0E), FlickColors.Obsidian, FlickColors.Obsidian),
-                ),
-            ),
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = bottomPadding,
     ) {
-        // Header
+        // Minimal top header: brand monogram + bold title | circular glass icons
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FlickWaveBrandMark(size = 36.dp)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "FlickWave",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = FlickColors.TextPrimary,
-                        )
-                        Text(
-                            text = "${state.songs.size} tracks · ${DurationFormatter.formatTotalLabel(state.totalDurationMs)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FlickColors.TextSecondary,
-                        )
-                    }
+                    FlickWaveBrandMark(size = 34.dp)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "FlickWave",
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.6).sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -111,20 +108,24 @@ fun HomeTab(
                         icon = Icons.Rounded.AutoGraph,
                         contentDescription = "FlickWave Wrapped",
                         tint = FlickColors.CrimsonBright,
+                        size = 38.dp,
+                        iconSize = 19.dp,
                         onClick = onOpenWrapped,
                     )
                     if (isScanning) {
-                        Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
-                                color = FlickColors.Crimson,
+                                color = FlickColors.CrimsonBright,
                             )
                         }
                     } else {
                         GlassIconButton(
                             icon = Icons.Rounded.Refresh,
                             contentDescription = "Rescan library",
+                            size = 38.dp,
+                            iconSize = 19.dp,
                             onClick = onRefresh,
                         )
                     }
@@ -132,146 +133,102 @@ fun HomeTab(
             }
         }
 
-        // Hero Shuffle All Glass Pill CTA + Quick Stats
+        // Single sleek row of compact translucent glass action pills (42.dp height)
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GlassPill(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .springPress(pressedScale = 0.95f),
-                    baseColor = FlickColors.Crimson,
-                    tintAlpha = 0.68f,
+                ActionGlassPill(
+                    icon = Icons.Rounded.Shuffle,
+                    label = "Shuffle All",
+                    iconTint = FlickColors.CrimsonBright,
                     onClick = onShuffleAll,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shuffle,
-                            contentDescription = null,
-                            tint = FlickColors.TextPrimary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Shuffle All",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = FlickColors.TextPrimary,
-                        )
-                    }
-                }
-
-                if (state.favoriteCount > 0) {
-                    GlassPill(
-                        modifier = Modifier.height(48.dp),
-                        baseColor = Color(0xFF18181E),
-                        tintAlpha = 0.52f,
-                        onClick = onOpenFavorites,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Favorite,
-                                contentDescription = "Favorites",
-                                tint = FlickColors.CrimsonBright,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "${state.favoriteCount}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = FlickColors.TextPrimary,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Smart filter status strip
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                MiniStatCard(label = "Albums", value = state.albums.size.toString(), modifier = Modifier.weight(1f))
-                MiniStatCard(label = "Artists", value = state.artists.size.toString(), modifier = Modifier.weight(1f))
-                MiniStatCard(
-                    label = "Filter",
-                    value = if (state.minTrackDurationSec > 0) "${state.minTrackDurationSec}s+" else "Off",
-                    modifier = Modifier.weight(1f),
+                )
+                ActionGlassPill(
+                    icon = Icons.Rounded.Favorite,
+                    label = if (state.favoriteCount > 0) "Favorites · ${state.favoriteCount}" else "Favorites",
+                    iconTint = FlickColors.CrimsonBright,
+                    onClick = onOpenFavorites,
+                )
+                ActionGlassPill(
+                    icon = Icons.Rounded.AutoGraph,
+                    label = "Wrapped",
+                    iconTint = MaterialTheme.colorScheme.onSurface,
+                    onClick = onOpenWrapped,
                 )
             }
         }
 
-        // Recently Added Albums Carousel
+        // Subtle inline library count meta
+        if (state.songs.isNotEmpty()) {
+            item {
+                Text(
+                    text = "${state.songs.size} tracks · ${state.albums.size} albums · ${DurationFormatter.formatTotalLabel(state.totalDurationMs)}",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
+                )
+            }
+        }
+
+        // Recently Added — wide borderless square album tiles (156.dp, 14.dp radius)
         if (state.recentlyAddedAlbums.isNotEmpty()) {
             item {
-                SectionHeader(title = "Recently Added", subtitle = "Latest albums on device")
+                SectionHeader(title = "Recently Added")
             }
             item {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     items(items = state.recentlyAddedAlbums, key = { it.id }) { album ->
-                        GlassCard(
-                            modifier = Modifier.width(148.dp),
-                            shape = RoundedCornerShape(18.dp),
-                            onClick = { onAlbumClick(album) },
+                        Column(
+                            modifier = Modifier
+                                .width(156.dp)
+                                .springPress(pressedScale = 0.96f)
+                                .clickable { onAlbumClick(album) },
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                ArtworkThumb(
-                                    artUri = album.artUri,
-                                    contentDescription = album.title,
-                                    cornerRadius = 12.dp,
-                                    placeholderIconSize = 36.dp,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(128.dp),
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = album.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = FlickColors.TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = album.artist,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = FlickColors.TextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            ArtworkThumb(
+                                artUri = album.artUri,
+                                contentDescription = album.title,
+                                cornerRadius = 14.dp,
+                                placeholderIconSize = 40.dp,
+                                modifier = Modifier.size(156.dp),
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = album.title,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = album.artist,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
             }
         }
 
-        // Recently Played / Ready to Play List
+        // Jump Back In / Ready to Play — borderless list with 0.5.dp 6% white inset dividers
         if (recentOrQuickPicks.isNotEmpty()) {
             item {
-                Spacer(modifier = Modifier.height(8.dp))
-                SectionHeader(
-                    title = recentTitle,
-                    subtitle = if (state.recentlyPlayedSongs.isNotEmpty()) "Picked up from your history" else "Tap any track to start playing",
-                )
+                Spacer(modifier = Modifier.height(10.dp))
+                SectionHeader(title = recentTitle)
             }
             itemsIndexed(
                 items = recentOrQuickPicks,
@@ -280,19 +237,27 @@ fun HomeTab(
                 SongListRow(
                     song = song,
                     isActive = song.id == activeSongId,
-                    playlists = state.playlists,
+                    isPlaying = song.id == activeSongId && isPlaying,
                     onClick = { onSongClick(recentOrQuickPicks, index) },
                     onToggleFavorite = { onToggleFavorite(song.id) },
                     onPlayNext = { onPlayNext(song) },
-                    onAddToPlaylist = { playlistId -> onAddToPlaylist(playlistId, song.id) },
+                    onOpenActions = { onOpenTrackActions(song) },
+                    modifier = Modifier.animateItem(),
                 )
+                if (index < recentOrQuickPicks.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 78.dp, end = 16.dp),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
             }
         } else if (state.scanState !is ScanState.Scanning) {
             item {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 32.dp, vertical = 64.dp),
+                        .padding(horizontal = 32.dp, vertical = 72.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -309,13 +274,13 @@ fun HomeTab(
                         Text(
                             text = "No music found yet",
                             style = MaterialTheme.typography.titleLarge,
-                            color = FlickColors.TextPrimary,
+                            color = MaterialTheme.colorScheme.onBackground,
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Add audio files longer than ${state.minTrackDurationSec}s to your device, or lower the smart filter in Settings.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = FlickColors.TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -325,35 +290,55 @@ fun HomeTab(
 }
 
 @Composable
-private fun MiniStatCard(
+private fun ActionGlassPill(
+    icon: ImageVector,
     label: String,
-    value: String,
-    modifier: Modifier = Modifier,
+    iconTint: Color,
+    onClick: () -> Unit,
 ) {
-    GlassCard(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+    GlassPill(
+        modifier = Modifier
+            .height(42.dp)
+            .springPress(pressedScale = 0.95f),
+        baseColor = MaterialTheme.colorScheme.surfaceVariant,
+        tintAlpha = 0.85f,
+        onClick = onClick,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 10.dp, horizontal = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            Text(text = value, style = MaterialTheme.typography.titleMedium, color = FlickColors.TextPrimary)
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = FlickColors.TextSecondary)
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(17.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }
 
 @Composable
-private fun SectionHeader(title: String, subtitle: String) {
-    Column(
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleLarge.copy(
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.4).sp,
+        ),
+        color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-    ) {
-        Text(text = title, style = MaterialTheme.typography.titleLarge, color = FlickColors.TextPrimary)
-        Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = FlickColors.TextSecondary)
-    }
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
+    )
 }

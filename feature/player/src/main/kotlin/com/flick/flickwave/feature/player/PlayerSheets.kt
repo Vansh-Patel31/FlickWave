@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -42,11 +41,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.flick.flickwave.core.designsystem.components.ArtworkThumb
 import com.flick.flickwave.core.designsystem.components.DurationFormatter
 import com.flick.flickwave.core.designsystem.components.PlayingEqualizerBars
+import com.flick.flickwave.core.designsystem.components.springPress
+import com.flick.flickwave.core.designsystem.glass.Haptic
+import com.flick.flickwave.core.designsystem.glass.rememberHaptics
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import com.flick.flickwave.core.designsystem.theme.GLASS_EDGE_WIDTH
 import com.flick.flickwave.core.model.AudioFxState
@@ -63,11 +66,12 @@ fun QueueBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptics = rememberHaptics()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = FlickColors.ElevatedSurface.copy(alpha = 0.96f),
-        contentColor = FlickColors.TextPrimary,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -79,16 +83,16 @@ fun QueueBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("Up Next", style = MaterialTheme.typography.headlineMedium, color = FlickColors.TextPrimary)
+                    Text("Up Next", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
                     Text(
                         text = "${playbackState.queue.size} tracks in queue",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = FlickColors.TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(thickness = 0.5.dp, color = FlickColors.SubtleDivider)
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
             LazyColumn(
                 modifier = Modifier
@@ -103,9 +107,13 @@ fun QueueBottomSheet(
                     val isCurrent = index == playbackState.currentIndex
                     Row(
                         modifier = Modifier
+                            .animateItem()
                             .fillMaxWidth()
-                            .background(if (isCurrent) FlickColors.CrimsonSoft else FlickColors.ElevatedSurface.copy(alpha = 0f))
-                            .clickable { onJumpToIndex(index) }
+                            .background(if (isCurrent) FlickColors.CrimsonSoft else MaterialTheme.colorScheme.surface.copy(alpha = 0f))
+                            .clickable {
+                                haptics.play(Haptic.Select)
+                                onJumpToIndex(index)
+                            }
                             .padding(horizontal = 20.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -121,14 +129,14 @@ fun QueueBottomSheet(
                             Text(
                                 text = song.title,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = if (isCurrent) FlickColors.CrimsonBright else FlickColors.TextPrimary,
+                                color = if (isCurrent) FlickColors.CrimsonBright else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = "${song.artist} · ${DurationFormatter.format(song.durationMs)}",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = FlickColors.TextSecondary,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -140,11 +148,17 @@ fun QueueBottomSheet(
                                 height = 16.dp,
                             )
                         } else {
-                            IconButton(onClick = { onRemoveIndex(index) }) {
+                            IconButton(
+                                onClick = {
+                                    haptics.play(Haptic.Tick)
+                                    onRemoveIndex(index)
+                                },
+                                modifier = Modifier.springPress(pressedScale = 0.88f),
+                            ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
                                     contentDescription = "Remove from queue",
-                                    tint = FlickColors.TextSecondary,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
@@ -168,11 +182,12 @@ fun EqualizerBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptics = rememberHaptics()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = FlickColors.ElevatedSurface.copy(alpha = 0.96f),
-        contentColor = FlickColors.TextPrimary,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
@@ -188,19 +203,22 @@ fun EqualizerBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("Equalizer & Bass", style = MaterialTheme.typography.headlineMedium, color = FlickColors.TextPrimary)
+                    Text("Equalizer & Bass", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
                     Text(
                         text = if (state.isSupported) "5-band hardware DSP" else "Waiting for active playback session",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = FlickColors.TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Switch(
                     checked = state.enabled,
-                    onCheckedChange = onSetEnabled,
+                    onCheckedChange = {
+                        haptics.play(Haptic.Tick)
+                        onSetEnabled(it)
+                    },
                     colors = SwitchDefaults.colors(
                         checkedTrackColor = FlickColors.Crimson,
-                        checkedThumbColor = FlickColors.TextPrimary,
+                        checkedThumbColor = MaterialTheme.colorScheme.onSurface,
                     ),
                 )
             }
@@ -214,13 +232,16 @@ fun EqualizerBottomSheet(
                 state.presetNames.forEach { preset ->
                     FilterChip(
                         selected = preset.equals(state.selectedPreset, ignoreCase = true),
-                        onClick = { onSelectPreset(preset) },
+                        onClick = {
+                            haptics.play(Haptic.Tick)
+                            onSelectPreset(preset)
+                        },
                         label = { Text(preset, style = MaterialTheme.typography.labelMedium) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = FlickColors.Crimson,
-                            selectedLabelColor = FlickColors.TextPrimary,
-                            containerColor = FlickColors.CardSurface,
-                            labelColor = FlickColors.TextSecondary,
+                            selectedLabelColor = Color.White,
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                     )
                 }
@@ -234,11 +255,11 @@ fun EqualizerBottomSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(label, style = MaterialTheme.typography.labelMedium, color = FlickColors.TextSecondary)
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             text = String.format(Locale.US, "%+.1f dB", levelMb / 100f),
                             style = MaterialTheme.typography.labelMedium,
-                            color = FlickColors.TextPrimary,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     Slider(
@@ -247,9 +268,9 @@ fun EqualizerBottomSheet(
                         valueRange = state.minBandLevelMb.toFloat()..state.maxBandLevelMb.toFloat(),
                         enabled = state.enabled && state.isSupported,
                         colors = SliderDefaults.colors(
-                            thumbColor = FlickColors.TextPrimary,
+                            thumbColor = MaterialTheme.colorScheme.onSurface,
                             activeTrackColor = FlickColors.CrimsonBright,
-                            inactiveTrackColor = FlickColors.SubtleDivider,
+                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
                         ),
                     )
                 }
@@ -260,7 +281,7 @@ fun EqualizerBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Bass Boost", style = MaterialTheme.typography.labelMedium, color = FlickColors.TextSecondary)
+                    Text("Bass Boost", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         text = "${state.bassBoostStrength / 10}%",
                         style = MaterialTheme.typography.labelMedium,
@@ -273,9 +294,9 @@ fun EqualizerBottomSheet(
                     valueRange = 0f..1000f,
                     enabled = state.enabled && state.bassBoostSupported,
                     colors = SliderDefaults.colors(
-                        thumbColor = FlickColors.TextPrimary,
+                        thumbColor = MaterialTheme.colorScheme.onSurface,
                         activeTrackColor = FlickColors.CrimsonBright,
-                        inactiveTrackColor = FlickColors.SubtleDivider,
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
                     ),
                 )
             }
@@ -292,11 +313,12 @@ fun SleepTimerBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptics = rememberHaptics()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = FlickColors.ElevatedSurface.copy(alpha = 0.96f),
-        contentColor = FlickColors.TextPrimary,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
@@ -314,7 +336,7 @@ fun SleepTimerBottomSheet(
                     modifier = Modifier.size(24.dp),
                 )
                 Spacer(modifier = Modifier.width(10.dp))
-                Text("Sleep Timer", style = MaterialTheme.typography.headlineMedium, color = FlickColors.TextPrimary)
+                Text("Sleep Timer", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
             }
 
             Text(
@@ -324,7 +346,7 @@ fun SleepTimerBottomSheet(
                     else -> "Smooth 5-second volume fade-out right before pausing."
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (remainingMs != null || stopAtEndOfTrack) FlickColors.CrimsonBright else FlickColors.TextSecondary,
+                color = if (remainingMs != null || stopAtEndOfTrack) FlickColors.CrimsonBright else MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -338,14 +360,18 @@ fun SleepTimerBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .springPress(pressedScale = 0.96f)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (isSelected) FlickColors.CrimsonSoft else FlickColors.CardSurface)
+                        .background(if (isSelected) FlickColors.CrimsonSoft else MaterialTheme.colorScheme.surfaceVariant)
                         .border(
                             GLASS_EDGE_WIDTH,
-                            if (isSelected) FlickColors.Crimson.copy(alpha = 0.55f) else FlickColors.HairlineBorder,
+                            if (isSelected) FlickColors.Crimson.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline,
                             RoundedCornerShape(14.dp),
                         )
-                        .clickable { onSelect(option) }
+                        .clickable {
+                            haptics.play(Haptic.Select)
+                            onSelect(option)
+                        }
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -353,7 +379,7 @@ fun SleepTimerBottomSheet(
                     Text(
                         text = option.label,
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (isSelected) FlickColors.CrimsonBright else FlickColors.TextPrimary,
+                        color = if (isSelected) FlickColors.CrimsonBright else MaterialTheme.colorScheme.onSurface,
                     )
                     if (isSelected) {
                         Icon(

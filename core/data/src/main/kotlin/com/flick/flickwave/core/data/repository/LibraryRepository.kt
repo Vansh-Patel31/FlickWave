@@ -31,6 +31,7 @@ interface LibraryRepository {
     fun observeAllDiscoveredFolders(): Flow<List<Folder>>
     fun observePlaylists(): Flow<List<Playlist>>
     fun observePlaylistSongs(playlistId: Long): Flow<List<Song>>
+    fun observePlaylistArtworkMap(): Flow<Map<Long, List<String>>>
     fun observeRecentlyPlayed(limit: Int = 10): Flow<List<Song>>
     fun observeAudioChanges(): Flow<Unit>
 
@@ -40,6 +41,7 @@ interface LibraryRepository {
     suspend fun renamePlaylist(playlistId: Long, newName: String)
     suspend fun deletePlaylist(playlistId: Long)
     suspend fun addSongToPlaylist(playlistId: Long, songId: Long)
+    suspend fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>)
     suspend fun removeSongFromPlaylist(playlistId: Long, songId: Long)
     suspend fun toggleExcludedFolder(folderPath: String)
     suspend fun setMinTrackDurationSec(seconds: Int)
@@ -136,6 +138,17 @@ class LocalLibraryRepository @Inject constructor(
             orderedIds.mapNotNull { byId[it] }
         }
 
+    override fun observePlaylistArtworkMap(): Flow<Map<Long, List<String>>> =
+        combine(observeSongs(), playlistDao.observeAllPlaylistSongs()) { songs, crossRefs ->
+            val artBySongId = songs.associate { it.id to it.albumArtUri }
+            crossRefs.groupBy { it.playlistId }
+                .mapValues { (_, refs) ->
+                    refs.mapNotNull { ref -> artBySongId[ref.songId]?.takeIf { it.isNotBlank() } }
+                        .distinct()
+                        .take(4)
+                }
+        }
+
     override fun observeRecentlyPlayed(limit: Int): Flow<List<Song>> =
         combine(observeSongs(), playHistoryDao.observeRecentSongIds(limit)) { songs, recentIds ->
             val byId = songs.associateBy { it.id }
@@ -198,6 +211,10 @@ class LocalLibraryRepository @Inject constructor(
 
     override suspend fun addSongToPlaylist(playlistId: Long, songId: Long) {
         playlistDao.addSongToPlaylist(playlistId, songId)
+    }
+
+    override suspend fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>) {
+        playlistDao.addSongsToPlaylist(playlistId, songIds)
     }
 
     override suspend fun removeSongFromPlaylist(playlistId: Long, songId: Long) {

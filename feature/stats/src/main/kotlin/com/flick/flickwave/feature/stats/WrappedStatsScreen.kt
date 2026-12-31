@@ -54,6 +54,7 @@ import com.flick.flickwave.core.designsystem.components.GlassCard
 import com.flick.flickwave.core.designsystem.components.GlassIconButton
 import com.flick.flickwave.core.designsystem.components.GlassPill
 import com.flick.flickwave.core.designsystem.theme.FlickColors
+import com.flick.flickwave.core.designsystem.theme.LocalIsDarkTheme
 import com.flick.flickwave.core.model.StatsTimeRange
 import com.flick.flickwave.core.model.WrappedStats
 import kotlinx.coroutines.launch
@@ -70,12 +71,14 @@ fun WrappedStatsScreen(
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
 
+    val isDark = LocalIsDarkTheme.current
+    val bgTop = if (isDark) Color(0xFF1F0C0F) else Color(0xFFFDEDEF)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF1F0C0F), FlickColors.Obsidian, FlickColors.Obsidian),
+                    colors = listOf(bgTop, MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background),
                 ),
             )
             .statusBarsPadding()
@@ -104,12 +107,12 @@ fun WrappedStatsScreen(
                             Text(
                                 text = "FlickWave Wrapped",
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = FlickColors.TextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = "100% offline listening stats",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = FlickColors.TextSecondary,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -139,18 +142,18 @@ fun WrappedStatsScreen(
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(16.dp),
                                         strokeWidth = 2.dp,
-                                        color = FlickColors.TextPrimary,
+                                        color = Color.White,
                                     )
                                 } else {
                                     Icon(
                                         imageVector = Icons.Rounded.Share,
                                         contentDescription = "Share Wrapped card",
-                                        tint = FlickColors.TextPrimary,
+                                        tint = Color.White,
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share", style = MaterialTheme.typography.labelLarge, color = FlickColors.TextPrimary)
+                                Text("Share", style = MaterialTheme.typography.labelLarge, color = Color.White)
                             }
                         }
                     }
@@ -168,14 +171,14 @@ fun WrappedStatsScreen(
                     StatsTimeRange.entries.forEach { range ->
                         val active = range == selectedRange
                         GlassPill(
-                            baseColor = if (active) FlickColors.Crimson else FlickColors.CardSurface,
+                            baseColor = if (active) FlickColors.Crimson else MaterialTheme.colorScheme.surfaceVariant,
                             tintAlpha = if (active) 0.88f else 0.72f,
                             onClick = { onSelectRange(range) },
                         ) {
                             Text(
                                 text = range.label,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (active) FlickColors.TextPrimary else FlickColors.TextSecondary,
+                                color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
                             )
                         }
@@ -205,14 +208,14 @@ fun WrappedStatsScreen(
                             Text(
                                 text = "Your Wrapped starts here",
                                 style = MaterialTheme.typography.titleLarge,
-                                color = FlickColors.TextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Listen to tracks for at least 30 seconds and FlickWave will build your private offline Wrapped stats automatically.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = FlickColors.TextSecondary,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                             )
                         }
@@ -232,7 +235,7 @@ fun WrappedStatsScreen(
                             Text(
                                 text = DurationFormatter.formatTotalLabel(stats.totalListeningMs),
                                 style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp),
-                                color = FlickColors.TextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             val peakText = stats.peakHour?.let {
@@ -241,7 +244,7 @@ fun WrappedStatsScreen(
                             Text(
                                 text = "${stats.totalPlays} completed plays$peakText",
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = FlickColors.TextSecondary,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -255,7 +258,7 @@ fun WrappedStatsScreen(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Text("Top 5 Songs", style = MaterialTheme.typography.titleLarge, color = FlickColors.TextPrimary)
+                                Text("Top 5 Songs", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                                 stats.topSongs.forEachIndexed { index, song ->
                                     Row(
                                         modifier = Modifier
@@ -283,14 +286,14 @@ fun WrappedStatsScreen(
                                             Text(
                                                 text = song.title,
                                                 style = MaterialTheme.typography.titleMedium,
-                                                color = FlickColors.TextPrimary,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
                                                 text = song.artist,
                                                 style = MaterialTheme.typography.bodyMedium,
-                                                color = FlickColors.TextSecondary,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -298,7 +301,7 @@ fun WrappedStatsScreen(
                                         val mins = (song.totalPlayedMs / 60_000L).coerceAtLeast(1L)
                                         Column(horizontalAlignment = Alignment.End) {
                                             Text("${song.playCount}x", style = MaterialTheme.typography.labelLarge, color = FlickColors.CrimsonBright)
-                                            Text("${mins}m", style = MaterialTheme.typography.labelSmall, color = FlickColors.TextSecondary)
+                                            Text("${mins}m", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
@@ -315,7 +318,7 @@ fun WrappedStatsScreen(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Text("Top 5 Artists", style = MaterialTheme.typography.titleLarge, color = FlickColors.TextPrimary)
+                                Text("Top 5 Artists", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                                 stats.topArtists.forEachIndexed { index, artist ->
                                     val mins = (artist.totalPlayedMs / 60_000L).coerceAtLeast(1L)
                                     Row(
@@ -332,20 +335,20 @@ fun WrappedStatsScreen(
                                             Text(
                                                 text = artist.artist,
                                                 style = MaterialTheme.typography.titleMedium,
-                                                color = FlickColors.TextPrimary,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
                                                 text = "${artist.playCount} plays",
                                                 style = MaterialTheme.typography.bodyMedium,
-                                                color = FlickColors.TextSecondary,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
                                         Text(
                                             text = "${mins}m",
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = FlickColors.TextPrimary,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
                                 }
@@ -359,12 +362,12 @@ fun WrappedStatsScreen(
                     val maxBucket = (stats.hourlyBuckets.maxOrNull() ?: 1).coerceAtLeast(1)
                     GlassCard(shape = RoundedCornerShape(22.dp)) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("Listening Rhythm", style = MaterialTheme.typography.titleLarge, color = FlickColors.TextPrimary)
+                            Text("Listening Rhythm", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                             Text(
                                 text = stats.peakHour?.let { "Most active around ${WrappedCardExporter.formatHourLabel(it)}" }
                                     ?: "Activity across 24 hours",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = FlickColors.TextSecondary,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                             Row(
@@ -386,7 +389,7 @@ fun WrappedStatsScreen(
                                                 when {
                                                     isPeak -> FlickColors.CrimsonBright
                                                     count > 0 -> FlickColors.Crimson.copy(alpha = 0.55f)
-                                                    else -> FlickColors.SubtleDivider
+                                                    else -> MaterialTheme.colorScheme.outlineVariant
                                                 },
                                             ),
                                     )
@@ -397,11 +400,11 @@ fun WrappedStatsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("12 AM", style = MaterialTheme.typography.labelSmall, color = FlickColors.TextTertiary)
-                                Text("6 AM", style = MaterialTheme.typography.labelSmall, color = FlickColors.TextTertiary)
-                                Text("12 PM", style = MaterialTheme.typography.labelSmall, color = FlickColors.TextTertiary)
-                                Text("6 PM", style = MaterialTheme.typography.labelSmall, color = FlickColors.TextTertiary)
-                                Text("11 PM", style = MaterialTheme.typography.labelSmall, color = FlickColors.TextTertiary)
+                                Text("12 AM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f))
+                                Text("6 AM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f))
+                                Text("12 PM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f))
+                                Text("6 PM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f))
+                                Text("11 PM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f))
                             }
                         }
                     }

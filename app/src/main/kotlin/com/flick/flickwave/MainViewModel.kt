@@ -10,6 +10,7 @@ import com.flick.flickwave.core.data.stats.StatsRepository
 import com.flick.flickwave.core.media.AudioFxController
 import com.flick.flickwave.core.media.MusicController
 import com.flick.flickwave.core.model.Album
+import com.flick.flickwave.core.model.AppThemeMode
 import com.flick.flickwave.core.model.Artist
 import com.flick.flickwave.core.model.AudioFxState
 import com.flick.flickwave.core.model.Folder
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -82,14 +84,28 @@ class MainViewModel @Inject constructor(
             initialValue = 0,
         )
 
+    val themeMode: StateFlow<AppThemeMode> = preferencesRepository.preferences
+        .map { it.themeMode }
+        .catch { emit(AppThemeMode.DARK) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = AppThemeMode.DARK,
+        )
+
     private val coreLibraryFlow = combine(
-        libraryRepository.scanState,
-        libraryRepository.observeSongs(),
-        libraryRepository.observeAllDiscoveredFolders(),
-        libraryRepository.observePlaylists(),
-        libraryRepository.observeRecentlyPlayed(limit = 12),
-    ) { scanState, songs, allFolders, playlists, recent ->
-        CoreBundle(scanState, songs, allFolders, playlists, recent)
+        combine(
+            libraryRepository.scanState,
+            libraryRepository.observeSongs(),
+            libraryRepository.observeAllDiscoveredFolders(),
+        ) { scan, songs, allFolders -> Triple(scan, songs, allFolders) },
+        combine(
+            libraryRepository.observePlaylists(),
+            libraryRepository.observePlaylistArtworkMap(),
+            libraryRepository.observeRecentlyPlayed(limit = 12),
+        ) { playlists, artMap, recent -> Triple(playlists, artMap, recent) },
+    ) { (scanState, songs, allFolders), (playlists, artMap, recent) ->
+        CoreBundle(scanState, songs, allFolders, playlists, artMap, recent)
     }
 
     val uiState: StateFlow<LibraryUiState> = combine(
@@ -165,11 +181,13 @@ class MainViewModel @Inject constructor(
             folders = folders,
             allDiscoveredFolders = core.allDiscoveredFolders,
             playlists = core.playlists,
+            playlistArtworkMap = core.playlistArtworkMap,
             sortOrder = order,
             searchQuery = query,
             minTrackDurationSec = prefs.minTrackDurationSec,
             filterCallRecordings = prefs.filterCallRecordings,
             excludedFolders = prefs.excludedFolders,
+            themeMode = prefs.themeMode,
             blurIntensity = prefs.blurIntensity,
             gaplessPlayback = prefs.gaplessPlayback,
             stopOnSwipeAway = prefs.stopOnSwipeAway,
@@ -282,6 +300,17 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { libraryRepository.addSongToPlaylist(playlistId, songId) }
     }
 
+    fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>) {
+        viewModelScope.launch { libraryRepository.addSongsToPlaylist(playlistId, songIds) }
+    }
+
+    fun createPlaylistAndAddSong(name: String, songId: Long) {
+        viewModelScope.launch {
+            val newId = libraryRepository.createPlaylist(name)
+            libraryRepository.addSongToPlaylist(newId, songId)
+        }
+    }
+
     fun removeSongFromPlaylist(playlistId: Long, songId: Long) {
         viewModelScope.launch { libraryRepository.removeSongFromPlaylist(playlistId, songId) }
     }
@@ -296,6 +325,10 @@ class MainViewModel @Inject constructor(
 
     fun setFilterCallRecordings(enabled: Boolean) {
         viewModelScope.launch { libraryRepository.setFilterCallRecordings(enabled) }
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
     }
 
     fun setBlurIntensity(intensity: Float) {
@@ -342,6 +375,7 @@ class MainViewModel @Inject constructor(
         val songs: List<Song>,
         val allDiscoveredFolders: List<Folder>,
         val playlists: List<Playlist>,
+        val playlistArtworkMap: Map<Long, List<String>>,
         val recentlyPlayed: List<Song>,
     )
 }

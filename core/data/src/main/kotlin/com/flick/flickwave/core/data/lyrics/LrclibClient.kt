@@ -91,7 +91,7 @@ class LrclibClient @Inject constructor(
 
     companion object {
         private const val BASE_URL = "https://lrclib.net"
-        private const val USER_AGENT = "FlickWave/2.6 (https://github.com/Vansh-Patel31/FlickWave)"
+        private const val USER_AGENT = "FlickWave/2.6.3 (https://github.com/Vansh-Patel31/FlickWave)"
         private const val DURATION_TOLERANCE_SEC = 5.0
     }
 }

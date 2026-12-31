@@ -68,6 +68,12 @@ enum class LibrarySortOrder {
     DURATION_DESC,
 }
 
+enum class AppThemeMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark"),
+}
+
 sealed interface ScanState {
     data object Idle : ScanState
     data object Scanning : ScanState

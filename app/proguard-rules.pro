@@ -1,5 +1,5 @@
 # ==============================================================================
-# FlickWave Release R8 / ProGuard Rules (v2.6)
+# FlickWave Release R8 / ProGuard Rules (v2.6.3)
 # ==============================================================================
 
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod, SourceFile, LineNumberTable
@@ -64,6 +64,12 @@
 # Compose Haze
 -keep class dev.chrisbanes.haze.** { *; }
 -dontwarn dev.chrisbanes.haze.**
+
+# Vendored Optical Liquid Glass (Kyant0/backdrop AGSL shaders + FloatingTabBar)
+-keep class com.flick.flickwave.core.designsystem.backdrop.** { *; }
+-keep class com.flick.flickwave.core.designsystem.glass.** { *; }
+-keep class com.flick.flickwave.core.designsystem.floatingtabbar.** { *; }
+-dontwarn org.intellij.lang.annotations.**
 
 # Jetpack Glance AppWidget & ActionCallbacks
 -keep class androidx.glance.** { *; }

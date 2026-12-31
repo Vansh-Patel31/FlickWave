@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
@@ -32,7 +33,10 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.flick.flickwave.core.designsystem.glass.lightweightLiquidGlass
+import com.flick.flickwave.core.designsystem.glass.liquidGlass
 import com.flick.flickwave.core.designsystem.theme.FlickColors
+import com.flick.flickwave.core.designsystem.theme.LocalIsDarkTheme
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -43,18 +47,14 @@ import dev.chrisbanes.haze.rememberHazeState
 fun rememberFlickHazeState(): HazeState = rememberHazeState()
 
 /**
- * True BitChord-inspired translucent Liquid Glass modifier powered by Compose Haze on Android 12+.
- * - Lower tint alpha (0.38f–0.50f) so real album art & colors visibly blur through the glass
- * - Subtle directional specular hairline rim (0.5.dp, brighter along top edge)
- * - Optional soft outer shadow for floating chrome (bottom nav bar, mini-player)
+ * Clean translucent glass modifier adapted for both Light & Dark modes.
  */
 fun Modifier.flickGlass(
     hazeState: HazeState?,
     shape: Shape,
-    blurRadius: Dp = 28.dp,
-    tintAlpha: Float = 0.44f,
-    rimWidth: Dp = 0.5.dp,
-    baseColor: Color = Color(0xFF141418),
+    blurRadius: Dp = 24.dp,
+    tintAlpha: Float = 0.42f,
+    baseColor: Color = Color(0xFF121214),
     elevation: Dp = 0.dp,
 ): Modifier {
     val canBlur = hazeState != null &&
@@ -65,116 +65,133 @@ fun Modifier.flickGlass(
         this.shadow(
             elevation = elevation,
             shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.35f),
-            spotColor = Color.Black.copy(alpha = 0.55f),
+            ambientColor = Color.Black.copy(alpha = 0.25f),
+            spotColor = Color.Black.copy(alpha = 0.35f),
         )
     } else {
         this
     }
 
-    val baseLayer = if (canBlur) {
+    return if (canBlur) {
         withShadow
             .clip(shape)
             .hazeEffect(
                 state = hazeState,
                 style = HazeStyle(
-                    backgroundColor = FlickColors.Obsidian.copy(alpha = 0.25f),
+                    backgroundColor = baseColor.copy(alpha = 0.20f),
                     blurRadius = blurRadius,
                     tint = HazeTint(baseColor.copy(alpha = tintAlpha)),
-                    noiseFactor = 0.03f,
+                    noiseFactor = 0.02f,
                 ),
             )
     } else {
         withShadow
             .clip(shape)
-            .background(baseColor.copy(alpha = (tintAlpha + 0.36f).coerceAtMost(0.90f)), shape)
+            .background(baseColor.copy(alpha = (tintAlpha + 0.32f).coerceAtMost(0.94f)), shape)
     }
-
-    val specularRim = Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.22f),
-            Color.White.copy(alpha = 0.08f),
-            Color.White.copy(alpha = 0.03f),
-        ),
-    )
-
-    return baseLayer.border(width = rimWidth, brush = specularRim, shape = shape)
 }
 
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
-    shape: Shape = RoundedCornerShape(20.dp),
-    blurRadius: Dp = 28.dp,
-    tintAlpha: Float = 0.44f,
-    rimWidth: Dp = 0.5.dp,
-    baseColor: Color = Color(0xFF141418),
+    shape: Shape = RoundedCornerShape(16.dp),
+    blurRadius: Dp = 24.dp,
+    tintAlpha: Float = 0.42f,
+    baseColor: Color = MaterialTheme.colorScheme.surface,
     elevation: Dp = 0.dp,
+    useLiquidGlass: Boolean = false,
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(
-        modifier = modifier.flickGlass(
+    val glassMod = if (useLiquidGlass && shape is CornerBasedShape) {
+        Modifier.liquidGlass(shape = shape, surfaceTint = baseColor.copy(alpha = tintAlpha))
+    } else {
+        Modifier.flickGlass(
             hazeState = hazeState,
             shape = shape,
             blurRadius = blurRadius,
             tintAlpha = tintAlpha,
-            rimWidth = rimWidth,
             baseColor = baseColor,
             elevation = elevation,
-        ),
+        )
+    }
+
+    Box(
+        modifier = modifier.then(glassMod),
         contentAlignment = contentAlignment,
         content = content,
     )
 }
 
+/**
+ * Clean grouped container:
+ * - Dark Mode: matte #121214, zero boxy borders
+ * - Light Mode: crisp #FFFFFF with delicate 0.5.dp #000000@6% hairline
+ */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    hazeState: HazeState? = null,
-    shape: Shape = RoundedCornerShape(18.dp),
-    blurRadius: Dp = 20.dp,
-    tintAlpha: Float = 0.42f,
+    shape: Shape = RoundedCornerShape(16.dp),
+    backgroundColor: Color = MaterialTheme.colorScheme.surface,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val borderMod = if (isDark) {
+        Modifier
+    } else {
+        Modifier.border(0.5.dp, Color.Black.copy(alpha = 0.06f), shape)
+    }
     val clickModifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
-    GlassSurface(
-        modifier = modifier.then(clickModifier),
-        hazeState = hazeState,
-        shape = shape,
-        blurRadius = blurRadius,
-        tintAlpha = tintAlpha,
-        rimWidth = 0.5.dp,
-        baseColor = Color(0xFF16161C),
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(backgroundColor, shape)
+            .then(borderMod)
+            .then(clickModifier),
         content = content,
     )
 }
 
+/**
+ * Sleek translucent pill adapted for both Light & Dark themes.
+ */
 @Composable
 fun GlassPill(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
-    blurRadius: Dp = 28.dp,
-    tintAlpha: Float = 0.44f,
-    baseColor: Color = Color(0xFF141418),
+    blurRadius: Dp = 24.dp,
+    tintAlpha: Float = 0.42f,
+    baseColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     elevation: Dp = 0.dp,
+    useLiquidGlass: Boolean = false,
     onClick: (() -> Unit)? = null,
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = CircleShape
+    val surfaceMod = when {
+        useLiquidGlass -> Modifier.liquidGlass(shape = shape)
+        hazeState != null -> Modifier.flickGlass(
+            hazeState = hazeState,
+            shape = shape,
+            blurRadius = blurRadius,
+            tintAlpha = tintAlpha,
+            baseColor = baseColor,
+            elevation = elevation,
+        )
+        else -> Modifier.lightweightLiquidGlass(
+            shape = shape,
+            fallbackColor = baseColor.copy(alpha = (tintAlpha + 0.30f).coerceAtMost(0.95f)),
+            surfaceTint = baseColor.copy(alpha = tintAlpha),
+        )
+    }
     val clickModifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
-    GlassSurface(
-        modifier = modifier.then(clickModifier),
-        hazeState = hazeState,
-        shape = shape,
-        blurRadius = blurRadius,
-        tintAlpha = tintAlpha,
-        rimWidth = 0.5.dp,
-        baseColor = baseColor,
-        elevation = elevation,
+    Box(
+        modifier = modifier
+            .then(surfaceMod)
+            .then(clickModifier),
         contentAlignment = contentAlignment,
         content = content,
     )
@@ -187,16 +204,17 @@ fun GlassIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
-    iconSize: Dp = 19.dp,
-    tint: Color = FlickColors.TextPrimary,
-    baseColor: Color = Color(0xFF18181E),
+    iconSize: Dp = 20.dp,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    baseColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    tintAlpha: Float = 0.72f,
     hazeState: HazeState? = null,
 ) {
     GlassPill(
         modifier = modifier.size(size),
         hazeState = hazeState,
         baseColor = baseColor,
-        tintAlpha = 0.48f,
+        tintAlpha = tintAlpha,
         onClick = onClick,
     ) {
         Icon(
@@ -208,6 +226,9 @@ fun GlassIconButton(
     }
 }
 
+/**
+ * Borderless rounded album/track artwork thumbnail adapting placeholder tone for Light/Dark.
+ */
 @Composable
 fun ArtworkThumb(
     artUri: String,
@@ -218,22 +239,24 @@ fun ArtworkThumb(
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     val context = LocalContext.current
+    val isDark = LocalIsDarkTheme.current
+    val gradientColors = if (isDark) {
+        listOf(Color(0xFF1E1E22), Color(0xFF121215))
+    } else {
+        listOf(Color(0xFFEAEAEF), Color(0xFFE0E0E7))
+    }
+    val iconTint = if (isDark) FlickColors.TextTertiary else Color(0xFF8E8E98)
 
     Box(
         modifier = modifier
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF202026), FlickColors.CardSurface),
-                ),
-            )
-            .border(0.5.dp, Color.White.copy(alpha = 0.08f), shape),
+            .background(Brush.linearGradient(colors = gradientColors)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = Icons.Rounded.MusicNote,
             contentDescription = null,
-            tint = FlickColors.TextTertiary,
+            tint = iconTint,
             modifier = Modifier.size(placeholderIconSize),
         )
         if (artUri.isNotBlank()) {
@@ -261,8 +284,7 @@ fun FormatBadge(
         style = MaterialTheme.typography.labelSmall,
         color = FlickColors.CrimsonBright,
         modifier = modifier
-            .background(FlickColors.Crimson.copy(alpha = 0.14f), RoundedCornerShape(5.dp))
-            .border(0.5.dp, FlickColors.Crimson.copy(alpha = 0.28f), RoundedCornerShape(5.dp))
+            .background(FlickColors.CrimsonBright.copy(alpha = 0.14f), RoundedCornerShape(5.dp))
             .padding(horizontal = 5.dp, vertical = 1.dp),
     )
 }

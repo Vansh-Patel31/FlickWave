@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.flick.flickwave.core.model.AppThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -26,6 +27,7 @@ data class UserPreferences(
     val minTrackDurationSec: Int = DEFAULT_MIN_DURATION_SEC,
     val filterCallRecordings: Boolean = true,
     val glassyPlayerTheme: Boolean = true,
+    val themeMode: AppThemeMode = AppThemeMode.DARK,
     val blurIntensity: Float = 0.75f,
     val gaplessPlayback: Boolean = true,
     val stopOnSwipeAway: Boolean = true,
@@ -48,6 +50,7 @@ class UserPreferencesRepository @Inject constructor(
         val MIN_TRACK_DURATION_SEC = intPreferencesKey("min_track_duration_sec")
         val FILTER_CALL_RECORDINGS = booleanPreferencesKey("filter_call_recordings")
         val GLASSY_PLAYER_THEME = booleanPreferencesKey("glassy_player_theme")
+        val THEME_MODE = stringPreferencesKey("app_theme_mode")
         val BLUR_INTENSITY = floatPreferencesKey("blur_intensity")
         val GAPLESS_PLAYBACK = booleanPreferencesKey("gapless_playback")
         val STOP_ON_SWIPE_AWAY = booleanPreferencesKey("stop_on_swipe_away")
@@ -78,6 +81,9 @@ class UserPreferencesRepository @Inject constructor(
                     ?: UserPreferences.DEFAULT_MIN_DURATION_SEC,
                 filterCallRecordings = prefs[Keys.FILTER_CALL_RECORDINGS] ?: true,
                 glassyPlayerTheme = prefs[Keys.GLASSY_PLAYER_THEME] ?: true,
+                themeMode = prefs[Keys.THEME_MODE]?.let { raw ->
+                    runCatching { AppThemeMode.valueOf(raw) }.getOrNull()
+                } ?: AppThemeMode.DARK,
                 blurIntensity = prefs[Keys.BLUR_INTENSITY] ?: 0.75f,
                 gaplessPlayback = prefs[Keys.GAPLESS_PLAYBACK] ?: true,
                 stopOnSwipeAway = prefs[Keys.STOP_ON_SWIPE_AWAY] ?: true,
@@ -112,6 +118,10 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setGlassyPlayerTheme(enabled: Boolean) {
         context.flickWaveDataStore.edit { it[Keys.GLASSY_PLAYER_THEME] = enabled }
+    }
+
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.flickWaveDataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
     suspend fun setBlurIntensity(intensity: Float) {

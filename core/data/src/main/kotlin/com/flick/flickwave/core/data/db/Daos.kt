@@ -63,6 +63,9 @@ interface PlaylistDao {
     @Query("SELECT song_id FROM playlist_songs WHERE playlist_id = :playlistId ORDER BY position ASC")
     fun observePlaylistSongIds(playlistId: Long): Flow<List<Long>>
 
+    @Query("SELECT * FROM playlist_songs ORDER BY playlist_id ASC, position ASC")
+    fun observeAllPlaylistSongs(): Flow<List<PlaylistSongCrossRef>>
+
     @Query("SELECT COALESCE(MAX(position), -1) FROM playlist_songs WHERE playlist_id = :playlistId")
     suspend fun getMaxPosition(playlistId: Long): Int
 
@@ -92,6 +95,24 @@ interface PlaylistDao {
         val nextPos = getMaxPosition(playlistId) + 1
         insertPlaylistSong(PlaylistSongCrossRef(playlistId = playlistId, songId = songId, position = nextPos))
         touchPlaylist(playlistId)
+    }
+
+    @Transaction
+    suspend fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>) {
+        if (songIds.isEmpty()) return
+        var nextPos = getMaxPosition(playlistId) + 1
+        val now = System.currentTimeMillis()
+        songIds.distinct().forEach { songId ->
+            insertPlaylistSong(
+                PlaylistSongCrossRef(
+                    playlistId = playlistId,
+                    songId = songId,
+                    position = nextPos++,
+                    addedAt = now,
+                ),
+            )
+        }
+        touchPlaylist(playlistId, now)
     }
 
     @Transaction

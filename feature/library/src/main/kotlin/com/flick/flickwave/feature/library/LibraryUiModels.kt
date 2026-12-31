@@ -1,6 +1,7 @@
 package com.flick.flickwave.feature.library
 
 import com.flick.flickwave.core.model.Album
+import com.flick.flickwave.core.model.AppThemeMode
 import com.flick.flickwave.core.model.Artist
 import com.flick.flickwave.core.model.Folder
 import com.flick.flickwave.core.model.LibrarySortOrder
@@ -41,11 +42,13 @@ data class LibraryUiState(
     val folders: List<Folder> = emptyList(),
     val allDiscoveredFolders: List<Folder> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
+    val playlistArtworkMap: Map<Long, List<String>> = emptyMap(),
     val sortOrder: LibrarySortOrder = LibrarySortOrder.TITLE_ASC,
     val searchQuery: String = "",
     val minTrackDurationSec: Int = 30,
     val filterCallRecordings: Boolean = true,
     val excludedFolders: Set<String> = emptySet(),
+    val themeMode: AppThemeMode = AppThemeMode.DARK,
     val blurIntensity: Float = 0.75f,
     val gaplessPlayback: Boolean = true,
     val stopOnSwipeAway: Boolean = true,

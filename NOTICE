@@ -12,19 +12,42 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU General Public License for more details (LICENSE).
 
 -------------------------------------------------------------------------------
-THIRD-PARTY & INSPIRATION ATTRIBUTIONS
+THIRD-PARTY & UPSTREAM ATTRIBUTIONS
 -------------------------------------------------------------------------------
 
-1. BitChord — https://github.com/kushagrasinghx/BitChord (GNU GPL v3.0)
-   Upstream reference by Kushagra Singh (@kushagrasinghx) and contributors.
-   FlickWave studied BitChord's Compose Haze frosted/liquid glass approach
-   during Phase 1, then built its own original offline-first layouts,
-   navigation shell, smart filtering engine, and Wrapped cards.
+1. BitChord — https://github.com/TeamBitChord/BitChord (GNU GPL v3.0)
+   (Previously https://github.com/kushagrasinghx/BitChord)
+   Copyright (C) Kushagra Singh (@kushagrasinghx) and BitChord contributors.
+   FlickWave ports BitChord's optical Liquid Glass integration (LiquidGlass.kt)
+   and FloatingTabBar / GlassSelectionPill navigation bar into :core:designsystem,
+   adapted for FlickWave's 4 tabs and Crimson accent.
+   FlickWave maintains its own original home/library/search/settings layouts,
+   smart audio filtering engine, lyrics view, and Wrapped cards.
    No YouTube Music scraping, InnerTube code, or proprietary fonts are included.
 
-2. LRCLIB — https://lrclib.net
+2. Kyant0/backdrop — https://github.com/Kyant0/backdrop (Apache License 2.0)
+   Copyright (C) 2025 Kyant / Kyant0.
+   Vendored as source under com.flick.flickwave.core.designsystem.backdrop
+   for AGSL RuntimeShader refraction, dispersion, highlight, and shadow effects
+   (original Apache-2.0 headers preserved in every file).
+
+3. EchoMusicApp/Echo-Music (GNU GPL v3.0)
+   Upstream source for the GlassEffectConfig / Modifier.liquidGlass integration
+   glue and FloatingTabBar Row/Column layout modifications carried via BitChord.
+
+4. elyesmansour/compose-floating-tab-bar v1.0.1 (Apache License 2.0)
+   Copyright (C) Elyes Mansour.
+   Vendored as source under com.flick.flickwave.core.designsystem.floatingtabbar
+   (via BitChord / Echo-Music) for Compose binary compatibility.
+
+5. liquid_glass_easy (MIT License)
+   Copyright (C) 2025 Ahmed Gamil.
+   Selection pill travel spring, held lift, acceleration squash, and
+   glass-to-flat hand-off physics constants in GlassSelectionPill.kt.
+
+6. LRCLIB — https://lrclib.net
    Free, keyless public synced-lyrics API used solely for optional lyrics lookup.
 
-3. Open-Source Libraries
+7. Open-Source Libraries
    - Jetpack Compose, Material 3, Media3, Room, DataStore, Glance, Palette
    - Hilt (Dagger), Coil 3, Ktor Client, Compose Haze (Chris Banes)

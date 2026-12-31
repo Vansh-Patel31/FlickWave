@@ -1,16 +1,25 @@
 package com.flick.flickwave.feature.player
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,9 +42,9 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -53,18 +62,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -75,18 +89,24 @@ import com.flick.flickwave.core.designsystem.components.DurationFormatter
 import com.flick.flickwave.core.designsystem.components.FormatBadge
 import com.flick.flickwave.core.designsystem.components.GlassPill
 import com.flick.flickwave.core.designsystem.components.springPress
+import com.flick.flickwave.core.designsystem.glass.Haptic
+import com.flick.flickwave.core.designsystem.glass.rememberHaptics
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import com.flick.flickwave.core.designsystem.theme.extractAmbientArtworkColor
 import com.flick.flickwave.core.model.PlaybackState
 import com.flick.flickwave.core.model.RepeatMode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * FlickWave Original Full-Screen Now Playing Sheet.
+ * FlickWave Full-Screen Now Playing Sheet:
  * - Dark, high-contrast dynamic ambient artwork tint (zero purple/violet/magenta)
- * - Spring-animated rounded square artwork (subtly scales down while paused)
- * - Clean transport + pure glass utility row (Favorite, Queue, EQ, Sleep Timer)
- * - Swipe down anywhere on the header/backdrop to dismiss smoothly
+ * - Horizontal swipe on Album Artwork to skip Next/Previous with slide + crossfade
+ * - Double-tap on Album Artwork to toggle Favorite with crimson heart pop-burst overlay
+ * - Interactive vertical drag-down with corner-radius morphing & fling-velocity dismiss
+ * - Smooth spring artwork scale (0.88f paused <-> 1.0f playing) + haptics on all controls
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -105,9 +125,12 @@ fun NowPlayingScreen(
     onOpenQueue: () -> Unit,
     onOpenEq: () -> Unit,
     onOpenSleepTimer: () -> Unit,
+    onOpenTrackActions: () -> Unit,
 ) {
     val song = playbackState.currentSong ?: return
     val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
 
     var targetAmbient by remember { mutableStateOf(Color(0xFF280D10)) }
     LaunchedEffect(song.albumArtUri) {
@@ -116,12 +139,12 @@ fun NowPlayingScreen(
 
     val ambientColor by animateColorAsState(
         targetValue = targetAmbient,
-        animationSpec = tween(durationMillis = 750),
+        animationSpec = tween(durationMillis = 700),
         label = "nowPlayingAmbient",
     )
 
     val artworkScale by animateFloatAsState(
-        targetValue = if (playbackState.isPlaying) 1.0f else 0.91f,
+        targetValue = if (playbackState.isPlaying) 1.0f else 0.88f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow,
@@ -129,12 +152,48 @@ fun NowPlayingScreen(
         label = "artworkScale",
     )
 
+    // Interactive vertical drag-down state (morphs top corners + subtle scale)
     var dismissDragY by remember { mutableFloatStateOf(0f) }
     val animatedDragY by animateFloatAsState(
         targetValue = dismissDragY,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 400f),
         label = "dismissDragY",
     )
+    val dismissProgress = (animatedDragY / 360f).coerceIn(0f, 1f)
+    val cornerRadius = (dismissProgress * 32f).dp
+    val sheetScale = 1f - (dismissProgress * 0.055f)
+
+    // Artwork horizontal swipe state & direction for slide + crossfade
+    var artDragX by remember { mutableFloatStateOf(0f) }
+    val animatedArtDragX by animateFloatAsState(
+        targetValue = artDragX,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f),
+        label = "artDragX",
+    )
+    var artSlideDir by remember { mutableIntStateOf(1) }
+
+    // Double-tap heart pop-burst overlay
+    val burstScale = remember { Animatable(0f) }
+    val burstAlpha = remember { Animatable(0f) }
+    var burstKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(burstKey) {
+        if (burstKey == 0) return@LaunchedEffect
+        burstScale.snapTo(0.35f)
+        burstAlpha.snapTo(1f)
+        launch {
+            burstScale.animateTo(
+                targetValue = 1.18f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
+            burstScale.animateTo(1.0f, tween(120))
+        }
+        delay(420L)
+        burstAlpha.animateTo(0f, tween(240))
+    }
 
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubPositionMs by remember { mutableFloatStateOf(0f) }
@@ -144,32 +203,78 @@ fun NowPlayingScreen(
     val remainingMs = (totalDurationMs - displayPositionMs).coerceAtLeast(0L)
     val timerActive = playbackState.sleepTimerRemainingMs != null || playbackState.stopAtEndOfTrack
 
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val currentOnSkipNext by rememberUpdatedState(onSkipNext)
+    val currentOnSkipPrevious by rememberUpdatedState(onSkipPrevious)
+    val currentOnToggleFavorite by rememberUpdatedState(onToggleFavorite)
+    val currentSongId by rememberUpdatedState(song.id)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .offset { IntOffset(0, animatedDragY.roundToInt().coerceAtLeast(0)) }
+            .graphicsLayer {
+                scaleX = sheetScale
+                scaleY = sheetScale
+            }
+            .clip(RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius))
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
                         ambientColor,
-                        Color(0xFF110D0F),
+                        Color(0xFF100C0E),
                         FlickColors.Obsidian,
                     ),
                 ),
             )
             .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragEnd = {
-                        if (dismissDragY > 220f) onDismiss()
-                        dismissDragY = 0f
-                    },
-                    onDragCancel = { dismissDragY = 0f },
-                    onVerticalDrag = { _, delta ->
-                        if (delta > 0f || dismissDragY > 0f) {
-                            dismissDragY = (dismissDragY + delta).coerceAtLeast(0f)
+                val slop = viewConfiguration.touchSlop
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val velocityTracker = VelocityTracker()
+                    velocityTracker.addPosition(down.uptimeMillis, down.position)
+                    var totalX = 0f
+                    var totalY = 0f
+                    var lockedVertical = false
+
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            if (lockedVertical) {
+                                val velocityY = velocityTracker.calculateVelocity().y
+                                if (dismissDragY > 220f || velocityY > 850f) {
+                                    haptics.play(Haptic.Tick)
+                                    currentOnDismiss()
+                                }
+                            }
+                            dismissDragY = 0f
+                            break
                         }
-                    },
-                )
+
+                        if (change.isConsumed) {
+                            // A child gesture (Slider or horizontal artwork swipe) claimed it
+                            dismissDragY = 0f
+                            break
+                        }
+
+                        velocityTracker.addPosition(change.uptimeMillis, change.position)
+                        val delta = change.positionChange()
+                        totalX += delta.x
+                        totalY += delta.y
+
+                        if (!lockedVertical) {
+                            if (totalY > slop && totalY > abs(totalX) * 1.25f) {
+                                lockedVertical = true
+                            }
+                        }
+
+                        if (lockedVertical) {
+                            change.consume()
+                            dismissDragY = (dismissDragY + delta.y).coerceAtLeast(0f)
+                        }
+                    }
+                }
             }
             .statusBarsPadding()
             .navigationBarsPadding(),
@@ -185,7 +290,7 @@ fun NowPlayingScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     modifier = Modifier
-                        .width(42.dp)
+                        .width(40.dp)
                         .height(4.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.28f)),
@@ -196,7 +301,13 @@ fun NowPlayingScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    IconButton(onClick = onDismiss) {
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Tick)
+                            onDismiss()
+                        },
+                        modifier = Modifier.springPress(pressedScale = 0.90f),
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = "Minimize player",
@@ -219,27 +330,142 @@ fun NowPlayingScreen(
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
                     }
-                    Spacer(modifier = Modifier.size(48.dp))
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Tick)
+                            onOpenTrackActions()
+                        },
+                        modifier = Modifier.springPress(pressedScale = 0.90f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = "Track options",
+                            tint = FlickColors.TextPrimary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
             }
 
-            // Center Artwork with spring play/pause breathing
-            ArtworkThumb(
-                artUri = song.albumArtUri,
-                contentDescription = song.album,
-                cornerRadius = 26.dp,
-                placeholderIconSize = 68.dp,
+            // Center Artwork: horizontal swipe-to-skip + double-tap Favorite heart burst
+            Box(
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .aspectRatio(1f)
-                    .scale(artworkScale)
-                    .shadow(
-                        elevation = 28.dp,
-                        shape = RoundedCornerShape(26.dp),
-                        ambientColor = Color.Black,
-                        spotColor = Color.Black,
-                    ),
-            )
+                    .graphicsLayer {
+                        scaleX = artworkScale
+                        scaleY = artworkScale
+                        translationX = animatedArtDragX
+                    }
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                haptics.play(Haptic.Favorite)
+                                currentOnToggleFavorite(currentSongId)
+                                burstKey++
+                            },
+                        )
+                    }
+                    .pointerInput(Unit) {
+                        val slop = viewConfiguration.touchSlop
+                        val skipThreshold = 135f
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var totalX = 0f
+                            var totalY = 0f
+                            var lockedHorizontal = false
+                            var ticked = false
+
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    if (lockedHorizontal) {
+                                        when {
+                                            artDragX <= -skipThreshold -> {
+                                                artSlideDir = 1
+                                                currentOnSkipNext()
+                                            }
+                                            artDragX >= skipThreshold -> {
+                                                artSlideDir = -1
+                                                currentOnSkipPrevious()
+                                            }
+                                        }
+                                    }
+                                    artDragX = 0f
+                                    break
+                                }
+
+                                val delta = change.positionChange()
+                                totalX += delta.x
+                                totalY += delta.y
+
+                                if (!lockedHorizontal) {
+                                    if (abs(totalX) > slop && abs(totalX) > abs(totalY) * 1.25f) {
+                                        lockedHorizontal = true
+                                    } else if (abs(totalY) > slop && abs(totalY) > abs(totalX) * 1.25f) {
+                                        // Yield vertical drag cleanly to root dismiss gesture
+                                        break
+                                    }
+                                }
+
+                                if (lockedHorizontal) {
+                                    change.consume()
+                                    artDragX = (artDragX + delta.x).coerceIn(-240f, 240f)
+                                    val crossed = abs(artDragX) >= skipThreshold
+                                    if (crossed && !ticked) {
+                                        ticked = true
+                                        haptics.play(Haptic.Tick)
+                                    } else if (!crossed && ticked) {
+                                        ticked = false
+                                    }
+                                }
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                AnimatedContent(
+                    targetState = song.id to song.albumArtUri,
+                    transitionSpec = {
+                        val dir = if (artSlideDir >= 0) 1 else -1
+                        (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 4 * dir }) togetherWith
+                            (fadeOut(tween(170)) + slideOutHorizontally(tween(220)) { -it / 4 * dir })
+                    },
+                    label = "nowPlayingArtworkCrossfade",
+                ) { (_, artUri) ->
+                    ArtworkThumb(
+                        artUri = artUri,
+                        contentDescription = song.album,
+                        cornerRadius = 26.dp,
+                        placeholderIconSize = 68.dp,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .shadow(
+                                elevation = 28.dp,
+                                shape = RoundedCornerShape(26.dp),
+                                ambientColor = Color.Black,
+                                spotColor = Color.Black,
+                            ),
+                    )
+                }
+
+                // Double-tap crimson heart pop-burst overlay
+                if (burstAlpha.value > 0.01f) {
+                    Icon(
+                        imageVector = Icons.Rounded.Favorite,
+                        contentDescription = null,
+                        tint = FlickColors.CrimsonBright,
+                        modifier = Modifier
+                            .size(98.dp)
+                            .graphicsLayer {
+                                alpha = burstAlpha.value
+                                scaleX = burstScale.value
+                                scaleY = burstScale.value
+                            },
+                    )
+                }
+            }
 
             // Bottom Controls Section
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -273,7 +499,13 @@ fun NowPlayingScreen(
                         }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    IconButton(onClick = { onToggleFavorite(song.id) }) {
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Favorite)
+                            onToggleFavorite(song.id)
+                        },
+                        modifier = Modifier.springPress(pressedScale = 0.90f),
+                    ) {
                         BouncyFavoriteIcon(
                             isFavorite = song.isFavorite,
                             modifier = Modifier.size(28.dp),
@@ -291,6 +523,7 @@ fun NowPlayingScreen(
                         scrubPositionMs = value
                     },
                     onValueChangeFinished = {
+                        haptics.play(Haptic.Tick)
                         onSeekTo(scrubPositionMs.toLong())
                         isScrubbing = false
                     },
@@ -328,7 +561,13 @@ fun NowPlayingScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    IconButton(onClick = onToggleShuffle) {
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Tick)
+                            onToggleShuffle()
+                        },
+                        modifier = Modifier.springPress(pressedScale = 0.90f),
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Shuffle,
                             contentDescription = "Shuffle",
@@ -337,8 +576,14 @@ fun NowPlayingScreen(
                         )
                     }
                     IconButton(
-                        onClick = onSkipPrevious,
-                        modifier = Modifier.size(54.dp),
+                        onClick = {
+                            artSlideDir = -1
+                            haptics.play(Haptic.SkipPrevious)
+                            onSkipPrevious()
+                        },
+                        modifier = Modifier
+                            .size(54.dp)
+                            .springPress(pressedScale = 0.90f),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SkipPrevious,
@@ -350,11 +595,14 @@ fun NowPlayingScreen(
                     Box(
                         modifier = Modifier
                             .size(72.dp)
-                            .springPress(pressedScale = 0.91f)
+                            .springPress(pressedScale = 0.92f)
                             .clip(CircleShape)
                             .background(FlickColors.Crimson)
                             .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-                            .clickable(onClick = onPlayPause),
+                            .clickable {
+                                haptics.play(if (playbackState.isPlaying) Haptic.Pause else Haptic.Resume)
+                                onPlayPause()
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -365,8 +613,14 @@ fun NowPlayingScreen(
                         )
                     }
                     IconButton(
-                        onClick = onSkipNext,
-                        modifier = Modifier.size(54.dp),
+                        onClick = {
+                            artSlideDir = 1
+                            haptics.play(Haptic.SkipNext)
+                            onSkipNext()
+                        },
+                        modifier = Modifier
+                            .size(54.dp)
+                            .springPress(pressedScale = 0.90f),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SkipNext,
@@ -375,7 +629,13 @@ fun NowPlayingScreen(
                             modifier = Modifier.size(38.dp),
                         )
                     }
-                    IconButton(onClick = onCycleRepeat) {
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Tick)
+                            onCycleRepeat()
+                        },
+                        modifier = Modifier.springPress(pressedScale = 0.90f),
+                    ) {
                         val icon = if (playbackState.repeatMode == RepeatMode.ONE) {
                             Icons.Rounded.RepeatOne
                         } else {
@@ -415,19 +675,28 @@ fun NowPlayingScreen(
                             icon = Icons.Rounded.Lyrics,
                             label = "Lyrics",
                             active = false,
-                            onClick = onOpenLyrics,
+                            onClick = {
+                                haptics.play(Haptic.Select)
+                                onOpenLyrics()
+                            },
                         )
                         UtilityChip(
                             icon = Icons.AutoMirrored.Rounded.QueueMusic,
                             label = "Queue",
                             active = false,
-                            onClick = onOpenQueue,
+                            onClick = {
+                                haptics.play(Haptic.Select)
+                                onOpenQueue()
+                            },
                         )
                         UtilityChip(
                             icon = Icons.Rounded.Equalizer,
                             label = "EQ",
                             active = eqEnabled,
-                            onClick = onOpenEq,
+                            onClick = {
+                                haptics.play(Haptic.Select)
+                                onOpenEq()
+                            },
                         )
                         UtilityChip(
                             icon = Icons.Rounded.Bedtime,
@@ -441,7 +710,10 @@ fun NowPlayingScreen(
                                 "Timer"
                             },
                             active = timerActive,
-                            onClick = onOpenSleepTimer,
+                            onClick = {
+                                haptics.play(Haptic.Select)
+                                onOpenSleepTimer()
+                            },
                         )
                     }
                 }
@@ -461,6 +733,7 @@ private fun UtilityChip(
 ) {
     Row(
         modifier = Modifier
+            .springPress(pressedScale = 0.92f)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),

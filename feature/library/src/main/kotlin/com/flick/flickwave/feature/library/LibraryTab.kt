@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,20 +26,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
@@ -60,12 +61,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.flick.flickwave.core.designsystem.components.ArtworkThumb
-import com.flick.flickwave.core.designsystem.components.GlassCard
 import com.flick.flickwave.core.designsystem.components.GlassIconButton
 import com.flick.flickwave.core.designsystem.components.GlassPill
+import com.flick.flickwave.core.designsystem.components.springPress
+import com.flick.flickwave.core.designsystem.glass.Haptic
+import com.flick.flickwave.core.designsystem.glass.rememberHaptics
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import com.flick.flickwave.core.model.LibrarySortOrder
 import com.flick.flickwave.core.model.Playlist
@@ -78,6 +84,7 @@ fun LibraryTab(
     activeDetail: DetailTarget?,
     detailSongs: List<Song>,
     activeSongId: Long?,
+    isPlaying: Boolean,
     bottomPadding: PaddingValues,
     onSelectSection: (LibrarySection) -> Unit,
     onSelectSortOrder: (LibrarySortOrder) -> Unit,
@@ -85,58 +92,90 @@ fun LibraryTab(
     onCloseDetail: () -> Unit,
     onSongClick: (List<Song>, Int) -> Unit,
     onShuffleList: (List<Song>) -> Unit,
+    onPlayPlaylist: (Playlist, Boolean) -> Unit,
     onToggleFavorite: (Long) -> Unit,
     onPlayNext: (Song) -> Unit,
+    onOpenTrackActions: (Song, (() -> Unit)?) -> Unit,
     onToggleFolderExcluded: (String) -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onRenamePlaylist: (Long, String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
-    onAddSongToPlaylist: (Long, Long) -> Unit,
+    onAddSongsToPlaylist: (Long, List<Long>) -> Unit,
     onRemoveSongFromPlaylist: (Long, Long) -> Unit,
 ) {
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Playlist?>(null) }
+    var deleteTarget by remember { mutableStateOf<Playlist?>(null) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var addSongsTarget by remember { mutableStateOf<Playlist?>(null) }
+    val haptics = rememberHaptics()
 
     if (activeDetail != null) {
+        val currentPlaylist = (activeDetail as? DetailTarget.PlaylistDetail)?.let { detail ->
+            state.playlists.firstOrNull { it.id == detail.playlist.id } ?: detail.playlist
+        }
+        val playlistArtUris = currentPlaylist?.let { state.playlistArtworkMap[it.id].orEmpty() }.orEmpty()
+
         CollectionDetailView(
-            target = activeDetail,
+            target = if (currentPlaylist != null) DetailTarget.PlaylistDetail(currentPlaylist) else activeDetail,
             songs = detailSongs,
-            playlists = state.playlists,
+            playlistArtUris = playlistArtUris,
             activeSongId = activeSongId,
+            isPlaying = isPlaying,
             bottomPadding = bottomPadding,
             onBack = onCloseDetail,
             onSongClick = onSongClick,
             onShuffle = { onShuffleList(detailSongs) },
-            onToggleFavorite = onToggleFavorite,
-            onPlayNext = onPlayNext,
-            onAddToPlaylist = onAddSongToPlaylist,
-            onRemoveFromPlaylist = if (activeDetail is DetailTarget.PlaylistDetail) {
-                { songId -> onRemoveSongFromPlaylist(activeDetail.playlist.id, songId) }
+            onAddSongsClick = if (currentPlaylist != null) {
+                { addSongsTarget = currentPlaylist }
             } else {
                 null
             },
+            onToggleFavorite = onToggleFavorite,
+            onPlayNext = onPlayNext,
+            onOpenTrackActions = { song ->
+                val remover: (() -> Unit)? = currentPlaylist?.let { p ->
+                    { onRemoveSongFromPlaylist(p.id, song.id) }
+                }
+                onOpenTrackActions(song, remover)
+            },
         )
+
+        addSongsTarget?.let { playlist ->
+            AddSongsToPlaylistSheet(
+                playlistName = playlist.name,
+                allSongs = state.songs,
+                existingSongIds = detailSongs.map { it.id }.toSet(),
+                onConfirmAdd = { songIds ->
+                    onAddSongsToPlaylist(playlist.id, songIds)
+                },
+                onDismiss = { addSongsTarget = null },
+            )
+        }
         return
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(FlickColors.Obsidian),
+            .background(MaterialTheme.colorScheme.background),
     ) {
-        // Header
+        // Large bold Library header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "Library",
-                style = MaterialTheme.typography.headlineLarge,
-                color = FlickColors.TextPrimary,
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.7).sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -145,12 +184,13 @@ fun LibraryTab(
                         GlassIconButton(
                             icon = Icons.AutoMirrored.Rounded.Sort,
                             contentDescription = "Sort tracks",
+                            size = 38.dp,
                             onClick = { sortMenuExpanded = true },
                         )
                         DropdownMenu(
                             expanded = sortMenuExpanded,
                             onDismissRequest = { sortMenuExpanded = false },
-                            containerColor = FlickColors.ElevatedSurface,
+                            containerColor = MaterialTheme.colorScheme.surface,
                         ) {
                             listOf(
                                 LibrarySortOrder.TITLE_ASC to "Title (A–Z)",
@@ -162,7 +202,7 @@ fun LibraryTab(
                                     text = {
                                         Text(
                                             text = label,
-                                            color = if (state.sortOrder == order) FlickColors.CrimsonBright else FlickColors.TextPrimary,
+                                            color = if (state.sortOrder == order) FlickColors.CrimsonBright else MaterialTheme.colorScheme.onSurface,
                                         )
                                     },
                                     onClick = {
@@ -178,97 +218,111 @@ fun LibraryTab(
                     GlassIconButton(
                         icon = Icons.Rounded.Add,
                         contentDescription = "New playlist",
-                        baseColor = FlickColors.Crimson,
-                        onClick = { showCreatePlaylist = true },
+                        size = 38.dp,
+                        tint = FlickColors.CrimsonBright,
+                        onClick = {
+                            haptics.play(Haptic.Select)
+                            showCreatePlaylist = true
+                        },
                     )
                 }
             }
         }
 
-        // Segmented glass chips
+        // Wide horizontal glass filter pills
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             LibrarySection.entries.forEach { section ->
                 val selected = section == selectedSection
                 GlassPill(
-                    baseColor = if (selected) FlickColors.Crimson else FlickColors.CardSurface,
-                    tintAlpha = if (selected) 0.88f else 0.65f,
+                    baseColor = if (selected) FlickColors.CrimsonBright else Color(0xFF1A1A1F),
+                    tintAlpha = if (selected) 0.24f else 0.56f,
                     onClick = { onSelectSection(section) },
                 ) {
                     Text(
                         text = section.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) FlickColors.TextPrimary else FlickColors.TextSecondary,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = if (selected) FlickColors.CrimsonBright else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
+        val slideOffsetPx = with(LocalDensity.current) { 12.dp.roundToPx() }
         AnimatedContent(
             targetState = selectedSection,
-            transitionSpec = { fadeIn(tween(190)) togetherWith fadeOut(tween(120)) },
+            transitionSpec = {
+                (fadeIn(tween(200)) + slideInVertically(tween(200)) { slideOffsetPx }) togetherWith
+                    fadeOut(tween(150))
+            },
             label = "librarySectionTransition",
         ) { section ->
             when (section) {
-            LibrarySection.SONGS -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = bottomPadding,
-                ) {
-                    itemsIndexed(
-                        items = state.songs,
-                        key = { index, song -> "lib_${song.id}_$index" },
-                    ) { index, song ->
-                        SongListRow(
-                            song = song,
-                            isActive = song.id == activeSongId,
-                            playlists = state.playlists,
-                            onClick = { onSongClick(state.songs, index) },
-                            onToggleFavorite = { onToggleFavorite(song.id) },
-                            onPlayNext = { onPlayNext(song) },
-                            onAddToPlaylist = { pid -> onAddSongToPlaylist(pid, song.id) },
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 82.dp, end = 20.dp),
-                            thickness = 0.5.dp,
-                            color = FlickColors.SubtleDivider,
-                        )
+                LibrarySection.SONGS -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = bottomPadding,
+                    ) {
+                        itemsIndexed(
+                            items = state.songs,
+                            key = { index, song -> "lib_${song.id}_$index" },
+                        ) { index, song ->
+                            SongListRow(
+                                song = song,
+                                isActive = song.id == activeSongId,
+                                isPlaying = song.id == activeSongId && isPlaying,
+                                onClick = { onSongClick(state.songs, index) },
+                                onToggleFavorite = { onToggleFavorite(song.id) },
+                                onPlayNext = { onPlayNext(song) },
+                                onOpenActions = { onOpenTrackActions(song, null) },
+                                modifier = Modifier.animateItem(),
+                            )
+                            if (index < state.songs.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 78.dp, end = 16.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
+                        }
                     }
                 }
-            }
 
-            LibrarySection.ALBUMS -> {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 4.dp,
-                        bottom = bottomPadding.calculateBottomPadding() + 12.dp,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(items = state.albums, key = { it.id }) { album ->
-                        GlassCard(
-                            shape = RoundedCornerShape(18.dp),
-                            onClick = { onOpenDetail(DetailTarget.AlbumDetail(album)) },
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
+                LibrarySection.ALBUMS -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 4.dp,
+                            bottom = bottomPadding.calculateBottomPadding() + 12.dp,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        items(items = state.albums, key = { it.id }) { album ->
+                            Column(
+                                modifier = Modifier
+                                    .springPress(pressedScale = 0.96f)
+                                    .clickable { onOpenDetail(DetailTarget.AlbumDetail(album)) },
+                            ) {
                                 ArtworkThumb(
                                     artUri = album.artUri,
                                     contentDescription = album.title,
-                                    cornerRadius = 12.dp,
-                                    placeholderIconSize = 40.dp,
+                                    cornerRadius = 14.dp,
+                                    placeholderIconSize = 42.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .aspectRatio(1f),
@@ -276,15 +330,18 @@ fun LibraryTab(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = album.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = FlickColors.TextPrimary,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = "${album.artist} · ${album.songCount}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = FlickColors.TextSecondary,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -292,213 +349,357 @@ fun LibraryTab(
                         }
                     }
                 }
-            }
 
-            LibrarySection.ARTISTS -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = bottomPadding,
-                ) {
-                    items(items = state.artists, key = { it.name }) { artist ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenDetail(DetailTarget.ArtistDetail(artist)) }
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
+                LibrarySection.ARTISTS -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = bottomPadding,
+                    ) {
+                        itemsIndexed(items = state.artists, key = { _, artist -> artist.name }) { index, artist ->
+                            Row(
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(FlickColors.CardSurface),
-                                contentAlignment = Alignment.Center,
+                                    .fillMaxWidth()
+                                    .clickable { onOpenDetail(DetailTarget.ArtistDetail(artist)) }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(Icons.Rounded.Person, contentDescription = null, tint = FlickColors.CrimsonBright)
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surface),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Rounded.Person, contentDescription = null, tint = FlickColors.CrimsonBright)
+                                }
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = artist.name,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${artist.songCount} tracks · ${artist.albumCount} albums",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = artist.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = FlickColors.TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "${artist.songCount} tracks · ${artist.albumCount} albums",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = FlickColors.TextSecondary,
+                            if (index < state.artists.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 78.dp, end = 16.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            LibrarySection.FOLDERS -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = bottomPadding,
-                ) {
-                    item {
-                        GlassCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 8.dp),
-                            shape = RoundedCornerShape(16.dp),
-                        ) {
+                LibrarySection.FOLDERS -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = bottomPadding,
+                    ) {
+                        item {
                             Text(
                                 text = if (state.filterCallRecordings) {
-                                    "Smart Filter ON · Call recordings, voice notes & clips under ${state.minTrackDurationSec}s are hidden automatically."
+                                    "Smart Filter ON · Recordings & clips under ${state.minTrackDurationSec}s are hidden automatically."
                                 } else {
-                                    "Smart Filter OFF · Showing all music folders matching ${state.minTrackDurationSec}s+ duration."
+                                    "Smart Filter OFF · Showing folders matching ${state.minTrackDurationSec}s+ duration."
                                 },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = FlickColors.TextSecondary,
-                                modifier = Modifier.padding(14.dp),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
-                    }
 
-                    val normalizedExcluded = state.excludedFolders.map { it.lowercase() }.toSet()
-                    items(items = state.allDiscoveredFolders, key = { it.path }) { folder ->
-                        val isHidden = folder.path.lowercase() in normalizedExcluded
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = !isHidden) { onOpenDetail(DetailTarget.FolderDetail(folder)) }
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (isHidden) FlickColors.CardSurface else FlickColors.CrimsonSoft),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Folder,
-                                    contentDescription = null,
-                                    tint = if (isHidden) FlickColors.TextTertiary else FlickColors.CrimsonBright,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = folder.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = if (isHidden) FlickColors.TextTertiary else FlickColors.TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = if (isHidden) "Hidden · ${folder.path}" else "${folder.songCount} tracks · ${folder.path}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = FlickColors.TextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            IconButton(onClick = { onToggleFolderExcluded(folder.path) }) {
-                                Icon(
-                                    imageVector = if (isHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                    contentDescription = if (isHidden) "Show folder" else "Hide folder",
-                                    tint = if (isHidden) FlickColors.TextTertiary else FlickColors.TextSecondary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            LibrarySection.PLAYLISTS -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = bottomPadding,
-                ) {
-                    // Built-in Favorites smart playlist
-                    item {
-                        GlassCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            onClick = { onOpenDetail(DetailTarget.FavoritesDetail) },
-                        ) {
+                        val normalizedExcluded = state.excludedFolders.map { it.lowercase() }.toSet()
+                        itemsIndexed(items = state.allDiscoveredFolders, key = { _, f -> f.path }) { index, folder ->
+                            val isHidden = folder.path.lowercase() in normalizedExcluded
                             Row(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isHidden) { onOpenDetail(DetailTarget.FolderDetail(folder)) }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .size(46.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(if (isHidden) MaterialTheme.colorScheme.surface else FlickColors.CrimsonSoft),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Folder,
+                                        contentDescription = null,
+                                        tint = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f) else FlickColors.CrimsonBright,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = folder.name,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                                        color = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = if (isHidden) "Hidden · ${folder.path}" else "${folder.songCount} tracks · ${folder.path}",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                IconButton(onClick = { onToggleFolderExcluded(folder.path) }) {
+                                    Icon(
+                                        imageVector = if (isHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        contentDescription = if (isHidden) "Show folder" else "Hide folder",
+                                        tint = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (index < state.allDiscoveredFolders.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 74.dp, end = 16.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                LibrarySection.PLAYLISTS -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = bottomPadding,
+                    ) {
+                        // Prominent "+ New Playlist" glass pill CTA
+                        item {
+                            GlassPill(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                                    .height(46.dp)
+                                    .springPress(pressedScale = 0.96f),
+                                baseColor = FlickColors.Crimson,
+                                tintAlpha = 0.85f,
+                                onClick = {
+                                    haptics.play(Haptic.Select)
+                                    showCreatePlaylist = true
+                                },
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Text(
+                                        text = "New Playlist",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                        }
+
+                        // Built-in Favorites smart playlist
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenDetail(DetailTarget.FavoritesDetail) }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(54.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(FlickColors.CrimsonSoft),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(Icons.Rounded.Favorite, contentDescription = null, tint = FlickColors.CrimsonBright)
+                                    Icon(Icons.Rounded.Favorite, contentDescription = null, tint = FlickColors.CrimsonBright, modifier = Modifier.size(24.dp))
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Favorites", style = MaterialTheme.typography.titleMedium, color = FlickColors.TextPrimary)
+                                    Text("Favorites", style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp), color = MaterialTheme.colorScheme.onSurface)
                                     Text(
-                                        "${state.favoriteCount} liked tracks",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = FlickColors.TextSecondary,
+                                        "${state.favoriteCount} liked track${if (state.favoriteCount == 1) "" else "s"}",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
+                            if (state.playlists.isNotEmpty()) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 84.dp, end = 16.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                         }
-                    }
 
-                    items(items = state.playlists, key = { it.id }) { playlist ->
-                        GlassCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            onClick = { onOpenDetail(DetailTarget.PlaylistDetail(playlist)) },
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
+                        if (state.playlists.isEmpty()) {
+                            item {
+                                Column(
                                     modifier = Modifier
-                                        .size(46.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(FlickColors.CardSurface),
-                                    contentAlignment = Alignment.Center,
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 32.dp, vertical = 48.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
                                     Icon(
-                                        Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                        imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
                                         contentDescription = null,
-                                        tint = FlickColors.TextPrimary,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                        modifier = Modifier.size(44.dp),
                                     )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(playlist.name, style = MaterialTheme.typography.titleMedium, color = FlickColors.TextPrimary)
+                                    Spacer(modifier = Modifier.height(12.dp))
                                     Text(
-                                        "${playlist.songCount} tracks",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = FlickColors.TextSecondary,
+                                        text = "No custom playlists yet",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "Group your favorite local tracks into custom offline playlists.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    GlassPill(
+                                        modifier = Modifier.springPress(pressedScale = 0.95f),
+                                        baseColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        tintAlpha = 0.85f,
+                                        onClick = { showCreatePlaylist = true },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Icon(Icons.Rounded.Add, contentDescription = null, tint = FlickColors.CrimsonBright, modifier = Modifier.size(18.dp))
+                                            Text("Create Playlist", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                                        }
+                                    }
                                 }
-                                IconButton(onClick = { renameTarget = playlist }) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "Rename playlist", tint = FlickColors.TextSecondary, modifier = Modifier.size(19.dp))
+                            }
+                        } else {
+                            itemsIndexed(items = state.playlists, key = { _, p -> p.id }) { index, playlist ->
+                                var menuOpen by remember { mutableStateOf(false) }
+                                Row(
+                                    modifier = Modifier
+                                        .animateItem()
+                                        .fillMaxWidth()
+                                        .clickable { onOpenDetail(DetailTarget.PlaylistDetail(playlist)) }
+                                        .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    PlaylistCollageThumb(
+                                        artUris = state.playlistArtworkMap[playlist.id].orEmpty(),
+                                        contentDescription = playlist.name,
+                                        cornerRadius = 12.dp,
+                                        iconSize = 24.dp,
+                                        modifier = Modifier.size(54.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = playlist.name,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${playlist.songCount} track${if (playlist.songCount == 1) "" else "s"}",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Box {
+                                        IconButton(
+                                            onClick = {
+                                                haptics.play(Haptic.Tick)
+                                                menuOpen = true
+                                            },
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.MoreVert,
+                                                contentDescription = "Playlist options",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = menuOpen,
+                                            onDismissRequest = { menuOpen = false },
+                                            containerColor = MaterialTheme.colorScheme.surface,
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Play", color = MaterialTheme.colorScheme.onSurface) },
+                                                leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) },
+                                                enabled = playlist.songCount > 0,
+                                                onClick = {
+                                                    menuOpen = false
+                                                    onPlayPlaylist(playlist, false)
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Shuffle", color = MaterialTheme.colorScheme.onSurface) },
+                                                leadingIcon = { Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = FlickColors.CrimsonBright) },
+                                                enabled = playlist.songCount > 0,
+                                                onClick = {
+                                                    menuOpen = false
+                                                    onPlayPlaylist(playlist, true)
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Rename", color = MaterialTheme.colorScheme.onSurface) },
+                                                leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) },
+                                                onClick = {
+                                                    menuOpen = false
+                                                    renameTarget = playlist
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Delete", color = FlickColors.CrimsonBright) },
+                                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = FlickColors.CrimsonBright) },
+                                                onClick = {
+                                                    menuOpen = false
+                                                    deleteTarget = playlist
+                                                },
+                                            )
+                                        }
+                                    }
                                 }
-                                IconButton(onClick = { onDeletePlaylist(playlist.id) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete playlist", tint = FlickColors.CrimsonBright, modifier = Modifier.size(20.dp))
+                                if (index < state.playlists.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 84.dp, end = 16.dp),
+                                        thickness = 0.5.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-        }
         }
     }
 
@@ -526,22 +727,34 @@ fun LibraryTab(
             onDismiss = { renameTarget = null },
         )
     }
+
+    deleteTarget?.let { target ->
+        DeletePlaylistDialog(
+            playlistName = target.name,
+            onConfirm = {
+                onDeletePlaylist(target.id)
+                deleteTarget = null
+            },
+            onDismiss = { deleteTarget = null },
+        )
+    }
 }
 
 @Composable
 private fun CollectionDetailView(
     target: DetailTarget,
     songs: List<Song>,
-    playlists: List<Playlist>,
+    playlistArtUris: List<String>,
     activeSongId: Long?,
+    isPlaying: Boolean,
     bottomPadding: PaddingValues,
     onBack: () -> Unit,
     onSongClick: (List<Song>, Int) -> Unit,
     onShuffle: () -> Unit,
+    onAddSongsClick: (() -> Unit)?,
     onToggleFavorite: (Long) -> Unit,
     onPlayNext: (Song) -> Unit,
-    onAddToPlaylist: (Long, Long) -> Unit,
-    onRemoveFromPlaylist: ((Long) -> Unit)?,
+    onOpenTrackActions: (Song) -> Unit,
 ) {
     val title = when (target) {
         is DetailTarget.AlbumDetail -> target.album.title
@@ -554,7 +767,7 @@ private fun CollectionDetailView(
         is DetailTarget.AlbumDetail -> "${target.album.artist} · ${songs.size} tracks"
         is DetailTarget.ArtistDetail -> "${songs.size} tracks"
         is DetailTarget.FolderDetail -> target.folder.path
-        is DetailTarget.PlaylistDetail -> "${songs.size} tracks"
+        is DetailTarget.PlaylistDetail -> "${songs.size} track${if (songs.size == 1) "" else "s"}"
         DetailTarget.FavoritesDetail -> "${songs.size} liked tracks"
     }
     val artUri = when (target) {
@@ -568,7 +781,7 @@ private fun CollectionDetailView(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(FlickColors.Obsidian),
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = bottomPadding,
     ) {
         item {
@@ -576,34 +789,31 @@ private fun CollectionDetailView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 GlassIconButton(
                     icon = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back",
+                    size = 38.dp,
                     onClick = onBack,
                 )
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ArtworkThumb(
-                    artUri = artUri,
-                    contentDescription = title,
-                    cornerRadius = 18.dp,
-                    placeholderIconSize = 36.dp,
-                    modifier = Modifier.size(92.dp),
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.headlineMedium, color = FlickColors.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = FlickColors.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (onAddSongsClick != null) {
+                    GlassPill(
+                        modifier = Modifier.springPress(pressedScale = 0.95f),
+                        baseColor = MaterialTheme.colorScheme.surfaceVariant,
+                        tintAlpha = 0.72f,
+                        onClick = onAddSongsClick,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, tint = FlickColors.CrimsonBright, modifier = Modifier.size(18.dp))
+                            Text("Add Songs", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
                 }
             }
         }
@@ -611,59 +821,126 @@ private fun CollectionDetailView(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (target is DetailTarget.PlaylistDetail) {
+                    PlaylistCollageThumb(
+                        artUris = playlistArtUris.ifEmpty { songs.mapNotNull { it.albumArtUri.takeIf(String::isNotBlank) }.distinct().take(4) },
+                        contentDescription = title,
+                        cornerRadius = 14.dp,
+                        iconSize = 36.dp,
+                        modifier = Modifier.size(96.dp),
+                    )
+                } else {
+                    ArtworkThumb(
+                        artUri = artUri,
+                        contentDescription = title,
+                        cornerRadius = 14.dp,
+                        placeholderIconSize = 36.dp,
+                        modifier = Modifier.size(96.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 GlassPill(
                     modifier = Modifier
                         .weight(1f)
-                        .height(46.dp),
+                        .height(42.dp)
+                        .springPress(pressedScale = 0.96f),
                     baseColor = FlickColors.Crimson,
-                    tintAlpha = 0.88f,
+                    tintAlpha = 0.85f,
                     onClick = { if (songs.isNotEmpty()) onSongClick(songs, 0) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = FlickColors.TextPrimary)
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Play", style = MaterialTheme.typography.titleMedium, color = FlickColors.TextPrimary)
+                        Text("Play", style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp), color = Color.White)
                     }
                 }
                 GlassPill(
                     modifier = Modifier
                         .weight(1f)
-                        .height(46.dp),
-                    baseColor = FlickColors.CardSurface,
+                        .height(42.dp)
+                        .springPress(pressedScale = 0.96f),
+                    baseColor = MaterialTheme.colorScheme.surfaceVariant,
                     tintAlpha = 0.72f,
                     onClick = onShuffle,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = FlickColors.TextPrimary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = FlickColors.CrimsonBright, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Shuffle", style = MaterialTheme.typography.titleMedium, color = FlickColors.TextPrimary)
+                        Text("Shuffle", style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp), color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
         }
 
-        itemsIndexed(
-            items = songs,
-            key = { index, song -> "detail_${song.id}_$index" },
-        ) { index, song ->
-            SongListRow(
-                song = song,
-                isActive = song.id == activeSongId,
-                playlists = playlists,
-                onClick = { onSongClick(songs, index) },
-                onToggleFavorite = { onToggleFavorite(song.id) },
-                onPlayNext = { onPlayNext(song) },
-                onAddToPlaylist = { pid -> onAddToPlaylist(pid, song.id) },
-                onRemoveFromPlaylist = onRemoveFromPlaylist?.let { remover -> { remover(song.id) } },
-            )
-            HorizontalDivider(
-                modifier = Modifier.padding(start = 82.dp, end = 20.dp),
-                thickness = 0.5.dp,
-                color = FlickColors.SubtleDivider,
-            )
+        if (songs.isEmpty() && onAddSongsClick != null) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp, vertical = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("This playlist is empty", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("Tap Add Songs to pick local tracks from your library.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(modifier = Modifier.height(14.dp))
+                    GlassPill(
+                        modifier = Modifier.springPress(pressedScale = 0.95f),
+                        baseColor = FlickColors.Crimson,
+                        tintAlpha = 0.85f,
+                        onClick = onAddSongsClick,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Text("Add Songs", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                        }
+                    }
+                }
+            }
+        } else {
+            itemsIndexed(
+                items = songs,
+                key = { index, song -> "detail_${song.id}_$index" },
+            ) { index, song ->
+                SongListRow(
+                    song = song,
+                    isActive = song.id == activeSongId,
+                    isPlaying = song.id == activeSongId && isPlaying,
+                    onClick = { onSongClick(songs, index) },
+                    onToggleFavorite = { onToggleFavorite(song.id) },
+                    onPlayNext = { onPlayNext(song) },
+                    onOpenActions = { onOpenTrackActions(song) },
+                    modifier = Modifier.animateItem(),
+                )
+                if (index < songs.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 78.dp, end = 16.dp),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+            }
         }
     }
 }

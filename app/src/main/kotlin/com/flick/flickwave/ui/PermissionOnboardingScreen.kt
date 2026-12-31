@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.flick.flickwave.core.designsystem.components.FlickWaveBrandMark
 import com.flick.flickwave.core.designsystem.theme.FlickColors
 import com.flick.flickwave.core.designsystem.theme.GLASS_EDGE_WIDTH
+import com.flick.flickwave.core.designsystem.theme.LocalIsDarkTheme
 
 @Composable
 fun PermissionOnboardingScreen(
@@ -46,15 +47,16 @@ fun PermissionOnboardingScreen(
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val bgTop = if (LocalIsDarkTheme.current) Color(0xFF1A0D0F) else Color(0xFFFDEDEF)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF1A0D0F),
-                        FlickColors.Obsidian,
-                        FlickColors.Obsidian,
+                        bgTop,
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.background,
                     ),
                 ),
             )
@@ -75,13 +77,13 @@ fun PermissionOnboardingScreen(
                 Text(
                     text = "FlickWave",
                     style = MaterialTheme.typography.displayLarge,
-                    color = FlickColors.TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Your music. Pure obsidian.\nZero ads. Zero tracking. 100% offline-first.",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = FlickColors.TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
 
@@ -90,8 +92,8 @@ fun PermissionOnboardingScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(FlickColors.ElevatedSurface, RoundedCornerShape(24.dp))
-                        .border(GLASS_EDGE_WIDTH, FlickColors.HairlineBorder, RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(24.dp))
+                        .border(GLASS_EDGE_WIDTH, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -142,7 +144,7 @@ fun PermissionOnboardingScreen(
                             .fillMaxWidth()
                             .height(54.dp),
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = FlickColors.TextPrimary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                     ) {
                         Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
@@ -157,7 +159,7 @@ fun PermissionOnboardingScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = FlickColors.Crimson,
-                            contentColor = FlickColors.TextPrimary,
+                            contentColor = Color.White,
                         ),
                     ) {
                         Text(
@@ -171,7 +173,7 @@ fun PermissionOnboardingScreen(
                 Text(
                     text = "Open source · GNU GPL v3.0",
                     style = MaterialTheme.typography.labelSmall,
-                    color = FlickColors.TextTertiary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                 )
             }
         }
@@ -203,12 +205,12 @@ private fun FeatureHighlightRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = FlickColors.TextPrimary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = FlickColors.TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
